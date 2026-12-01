@@ -28,11 +28,12 @@ export class Collection {
   }
 
   /** Every species: caught ones with their count, the rest as unknown. */
-  entries(): { emoji: string; name: string; n: number }[] {
+  entries(): { emoji: string; name: string; n: number; food: boolean }[] {
     return CATCHABLE.map((s) => ({
       emoji: s.emoji,
       name: s.name,
       n: this.counts[s.name] ?? 0,
+      food: s.group === 'food',
     }));
   }
 }

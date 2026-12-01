@@ -70,13 +70,16 @@ const ui = buildPanel(
     { key: 'tileOffset', label: 'Tile detail (5 = lighter)', kind: 'range', min: 4, max: 5, step: 1, value: 5 },
     { key: 'prefetch', label: 'Prefetch ring (chunks)', kind: 'range', min: 1, max: 3, step: 1, value: 2 },
     { key: 'chunkCache', label: 'Keep chunks between visits', kind: 'check', value: true },
+    { key: 'hAbout', label: 'About', kind: 'heading', button: '🔤 Emoji atlas' },
   ],
   (key) => onSetting(key),
 );
 const v = ui.values;
 const toggle = document.createElement('button');
 toggle.id = 'panel-toggle';
-toggle.textContent = '⚙︎ Settings';
+toggle.textContent = '⚙️';
+toggle.title = 'Settings';
+toggle.setAttribute('aria-label', 'Settings');
 toggle.onclick = () => panelEl.classList.toggle('open');
 document.body.append(toggle);
 
@@ -133,9 +136,7 @@ const header = buildHeader(document.getElementById('header')!, {
       header.setStatus((e as Error).message);
     }
   },
-  onAtlas: () => openAtlas(),
 }, bag);
-header.caught(bag.total);
 
 function jumpTo(lon: number, lat: number) {
   const fresh = Camera.at(lon, lat, baseZoomForLat(lat), cam.cellPx);
@@ -148,6 +149,7 @@ function jumpTo(lon: number, lat: number) {
 const CONDITION_DEFAULTS: Record<string, string> = { season: 'auto', weather: 'live', temp: 'live', snowCover: 'auto', ice: 'auto', christmas: 'auto', daylight: 'auto' };
 
 function onSetting(key: string) {
+  if (key === 'hAbout') return openAtlas();
   if (key === 'hConditions') {
     for (const [k, x] of Object.entries(CONDITION_DEFAULTS)) ui.set(k, x);
     return;
@@ -268,12 +270,61 @@ window.addEventListener('resize', resize);
 resize();
 
 // ---------- Input: drag, wheel, keys, click ----------
+// One finger or the mouse drags; two fingers pinch-zoom around their midpoint and pan.
 let drag: { x: number; y: number; moved: boolean } | null = null;
+const pointers = new Map<number, { x: number; y: number }>();
+let pinch: { dist: number; x: number; y: number } | null = null;
+const pinchState = () => {
+  const [a, b] = [...pointers.values()];
+  return { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+};
 canvas.addEventListener('pointerdown', (e) => {
-  drag = { x: e.clientX, y: e.clientY, moved: false };
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
+  if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, moved: false };
+  else if (pointers.size === 2) {
+    pinch = pinchState();
+    if (drag) drag.moved = true; // a pinch is never a tap
+  }
 });
+const endPointer = (e: PointerEvent) => {
+  if (!pointers.delete(e.pointerId)) return false;
+  if (pointers.size < 2) pinch = null;
+  if (pointers.size === 1) {
+    // Back to one finger: keep panning from where it is now, without a jump.
+    const [p] = [...pointers.values()];
+    drag = { x: p.x, y: p.y, moved: true };
+  }
+  return pointers.size === 0;
+};
+canvas.addEventListener('pointercancel', (e) => { if (endPointer(e)) { drag = null; canvas.style.cursor = ''; } });
+// Over something you can catch, the cursor becomes a net.
+const NET_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><text x="2" y="26" font-size="26">🥅</text></svg>')}") 16 16, pointer`;
+let mouse: { x: number; y: number } | null = null;
+canvas.addEventListener('pointerleave', () => { mouse = null; });
+function updateCursor() {
+  if (drag?.moved) return;
+  let net = false;
+  if (mouse) {
+    const [gx, gy] = cam.toGlobal(viewport(), mouse.x, mouse.y);
+    net = !!world.hit(gx, gy, 0.9);
+  }
+  const c = net ? NET_CURSOR : '';
+  if (canvas.style.cursor !== c) canvas.style.cursor = c;
+}
 canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') mouse = { x: e.offsetX, y: e.offsetY };
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size >= 2) {
+    const now = pinchState();
+    cam.pan(now.x - pinch.x, now.y - pinch.y);
+    cam.zoomBy(now.dist / pinch.dist, viewport(), now.x, now.y);
+    pinch = now;
+    wheelAt.x = now.x;
+    wheelAt.y = now.y;
+    lastWheel = performance.now(); // settles to a sharp level once the fingers stop
+    return;
+  }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) < 4) return;
@@ -284,7 +335,8 @@ canvas.addEventListener('pointermove', (e) => {
   canvas.style.cursor = 'grabbing';
 });
 canvas.addEventListener('pointerup', (e) => {
-  const wasClick = drag && !drag.moved;
+  const wasClick = drag && !drag.moved && pointers.size === 1;
+  if (!endPointer(e)) return; // other fingers still down
   drag = null;
   canvas.style.cursor = '';
   if (wasClick) click(e.offsetX, e.offsetY);
@@ -314,8 +366,8 @@ function click(sx: number, sy: number) {
   if (a) {
     world.capture(a);
     bag.add(a.sp.name);
-    header.caught(bag.total);
-    header.setStatus(`Caught a ${a.sp.name}! ${a.sp.emoji}`);
+    header.caught();
+    flash(`${a.sp.group === 'food' ? 'Got' : 'Caught'} a ${a.sp.name}! ${a.sp.emoji}`);
     return;
   }
   inspect(Math.floor(gx), Math.floor(gy));
@@ -377,12 +429,16 @@ const compass = (deg: number) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Ma
 
 // ---------- Main loop ----------
 const KEY_SPEED = 20; // cells per second
-const HINT = 'drag · scroll · WASD · click animals to catch them';
+let flashUntil = 0;
+/** A short message in the header (e.g. a catch), gone after a few seconds. */
+function flash(text: string) {
+  header.setStatus(text);
+  flashUntil = performance.now() + 3000;
+}
 let last = performance.now();
 let lastWantKey = '';
 let lastHeader = 0;
 let lastUrl = '';
-let wasLoading = false;
 const stats = { missing: 0, drawMs: 0, updateMs: 0 };
 
 function aliveOptions(wind: Wind): AliveOptions | null {
@@ -435,6 +491,7 @@ function frame(now: number) {
   let sprites = alive ? world.sprites() : [];
   if (alive) {
     world.update(dt, alive.wind);
+    updateCursor(); // animals move under a still mouse too
     const r = cam.cellRange(vp);
     fx.clouds = v.clouds as boolean;
     fx.wind = v.windDashes as boolean;
@@ -463,18 +520,14 @@ function frame(now: number) {
       header.setWeather(`${e}${t} · ${sk.sky.wind.speed.toFixed(0)} m/s from ${compass(sk.sky.wind.fromDeg)}${ice}${src}`);
     }
     stats.missing = missing;
-    if (missing) {
-      header.setStatus(`loading ${missing} chunk${missing === 1 ? '' : 's'}…`);
-      wasLoading = true;
-    } else if (store.loadingPlaces) {
-      header.setStatus(`adding places… (${store.loadingPlaces})`);
-      wasLoading = true;
-    } else if (landmarks.lastError) {
-      header.setStatus(`landmarks: ${landmarks.lastError}`);
-    } else if (wasLoading) {
-      header.setStatus(HINT);
-      wasLoading = false;
-    }
+    // The header only says "loading…"; details are in the Settings panel.
+    if (now > flashUntil) header.setStatus(missing ? 'loading…' : '');
+    const detail = [
+      missing ? `loading ${missing} chunk${missing === 1 ? '' : 's'}` : '',
+      store.loadingPlaces ? `adding places (${store.loadingPlaces})` : '',
+      landmarks.lastError ? `landmarks: ${landmarks.lastError}` : '',
+    ].filter(Boolean).join(' · ');
+    if (ui.status.textContent !== detail) ui.status.textContent = detail;
     const url = `?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&z=${cam.Z}`;
     if (url !== lastUrl) {
       lastUrl = url;
@@ -487,7 +540,8 @@ function frame(now: number) {
 }
 
 store.onChunk = () => { lastWantKey = ''; }; // queue the POI pass for chunks that just arrived
-header.setStatus(HINT);
+// Credits live at the bottom of the Settings panel.
+panelEl.append(document.getElementById('credits')!);
 if (params.has('atlas')) openAtlas();
 spritesReady.then(() => requestAnimationFrame(frame));
 (window as any).emojimap = { cam, store, world, landmarks, view, stats };

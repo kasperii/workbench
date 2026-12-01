@@ -98,7 +98,8 @@ export class Camera {
     let Z = this.Z;
     while (scale >= 2 - 1e-6 && Z < MAX_Z) { scale /= 2; Z++; }
     while (scale < 1 - 1e-6 && Z > MIN_Z) { scale *= 2; Z--; }
-    this.scale = Math.max(1, Math.min(Z === MAX_Z ? 1.999 : 2, scale));
+    // The closest level is a hard stop: no stretching past it (it would only blur).
+    this.scale = Math.max(1, Math.min(Z === MAX_Z ? 1 : 2, scale));
     this.Z = Z;
     const ox = sx - v.x - v.w / 2, oy = sy - v.y - v.h / 2;
     this.gx = nx * 2 ** Z - ox / this.px;
@@ -108,7 +109,8 @@ export class Camera {
 
   /** After zooming stops, ease towards a crisp level (1×, or 2× = the next level). Returns true while moving. */
   settle(dt: number, v: Viewport, sx: number, sy: number): boolean {
-    if (this.scale === 1) return false;
+    // At the closest level there is nothing finer to switch to: stay as magnified as you left it.
+    if (this.scale === 1 || this.Z === MAX_Z) return false;
     const target = this.scale < Math.SQRT2 ? 1 : 2;
     const ratio = target / this.scale;
     if (Math.abs(ratio - 1) < 0.004) { this.zoomBy(ratio, v, sx, sy); this.scale = 1; return false; }

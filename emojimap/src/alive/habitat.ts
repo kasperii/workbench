@@ -2,10 +2,11 @@
 // matches, the place is inside one of its regions (and not in a `notIn` region), and the
 // latitude is inside its band. Habitat keys are area class keys (emoji/table.ts) plus the
 // water kinds shore / open / water.
+import { FOOD_NAMES, FOODS } from './foods';
 
 import type { Season } from './climate';
 
-export type Move = 'walk' | 'swim' | 'fly' | 'jump';
+export type Move = 'walk' | 'swim' | 'fly' | 'jump' | 'still';
 
 /** Rough lon/lat boxes: [west, south, east, north]. A place can be in several. */
 export const REGIONS: Record<string, [number, number, number, number][]> = {
@@ -103,7 +104,7 @@ export interface Species {
   /** not when it's colder than this (°C, needs live weather; otherwise the season decides) */
   minTemp?: number;
   /** boats and tractors move like animals but can't be caught */
-  group?: 'animal' | 'vehicle';
+  group?: 'animal' | 'vehicle' | 'food';
   /** drawn size in cells (default 1.2 walking/swimming, 1.0 flying) */
   scale?: number;
   /** emoji shown for a moment when it appears, before it starts moving (🐯 → 🐅) */
@@ -277,5 +278,26 @@ export function speciesAt(lon: number, lat: number, env?: Env): Species[] {
   );
 }
 
-/** Species you can catch (for the bag). */
-export const CATCHABLE = SPECIES.filter((s) => s.group !== 'vehicle');
+/**
+ * Local food, catchable in towns: sits still, comes and goes. Each region only gets its own
+ * dishes (regions earlier in FOODS win, as for the food drawn among houses).
+ */
+const FOOD_SPECIES: Species[] = (() => {
+  const out: Species[] = [];
+  FOODS.forEach(([regions, foods], k) => {
+    const earlier = FOODS.slice(0, k).flatMap(([r]) => r);
+    for (const e of foods) {
+      const name = FOOD_NAMES[e] ?? 'food';
+      out.push({
+        emoji: e, name, move: 'still',
+        habitat: ['city', 'town', 'commercial', 'retail', 'residential'], perCells: 500, max: 2,
+        where: regions, notIn: earlier, group: 'food', scale: 0.9,
+      });
+    }
+  });
+  return out;
+})();
+SPECIES.push(...FOOD_SPECIES);
+
+/** Species you can catch (for the bag): animals first, then food (each food once). */
+export const CATCHABLE = SPECIES.filter((s, k) => s.group !== 'vehicle' && SPECIES.findIndex((o) => o.name === s.name) === k);

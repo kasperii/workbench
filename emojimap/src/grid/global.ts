@@ -10,12 +10,15 @@ const EARTH_CIRCUMFERENCE = 40075016.686;
 const TARGET_CELL_M = 210; // auto zoom keeps cells within about 150–300 m
 
 export const MIN_Z = 15;
-export const MAX_Z = 19;
+/** Closest zoom you can go to (~10 m cells in Stockholm). */
+export const MAX_Z = 21;
+/** The starting zoom is never closer than this (~40 m cells in Stockholm). */
+const BASE_MAX_Z = 19;
 
 /** Zoom that gives roughly TARGET_CELL_M per cell at this latitude. */
 export function baseZoomForLat(lat: number): number {
   const z = Math.round(Math.log2((EARTH_CIRCUMFERENCE * Math.cos((lat * Math.PI) / 180)) / TARGET_CELL_M));
-  return Math.max(MIN_Z, Math.min(MAX_Z, z));
+  return Math.max(MIN_Z, Math.min(BASE_MAX_Z, z));
 }
 
 /** Tile zoom for cell zoom Z: tiles are 2^offset cells wide (16 or 32), capped at the max tile zoom 14. */

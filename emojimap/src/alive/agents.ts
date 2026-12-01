@@ -313,7 +313,7 @@ export class World {
           break;
         }
         default: {
-          if (a.sp.move === 'walk' && a.sp.group !== 'vehicle') {
+          if ((a.sp.move === 'walk' || a.sp.move === 'still') && a.sp.group !== 'vehicle') {
             a.timer -= dt;
             if (a.timer <= 0) {
               a.visible = !a.visible;
@@ -321,6 +321,7 @@ export class World {
               if (a.visible) { this.respawnAt(a); a.shown = 0; }
             }
           }
+          if (a.sp.move === 'still') break; // food stays where it is
           const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
           if (d < 0.05) {
             a.wait -= dt;

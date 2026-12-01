@@ -33,6 +33,7 @@ export function emojiRegistry(): Map<string, Use[]> {
   for (const r of LANDMARK_RULES) for (const e of r.emojis) add(e, 'landmark', r.label);
   for (const [k, p] of Object.entries(POI_TABLE)) add(p.emoji, 'poi', k);
   for (const s of SPECIES) {
+    if (s.group === 'food') { add(s.emoji, 'nature', 'catchable food in towns, by region'); continue; }
     add(s.emoji, s.group === 'vehicle' ? 'vehicle' : 'animal', s.name);
     if (s.face) add(s.face, 'animal', `${s.name} (face, as it appears)`);
   }

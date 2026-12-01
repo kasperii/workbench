@@ -4,6 +4,7 @@
 // hash of the cell, so it costs nothing per frame and is stable while you pan.
 import { hash } from './animate';
 import { climateAt, seasonAt, type Climate, type Season } from './climate';
+import { FOODS } from './foods';
 import { inRegion } from './habitat';
 
 export interface NatureState {
@@ -51,32 +52,6 @@ export interface NatureCtx {
   foods: string[];
 }
 
-/** Local food by region, most specific first. */
-const FOODS: [string[], string[]][] = [
-  [['japan'], ['🍣', '🍙', '🍜', '🍱', '🍡', '🍘', '🍢', '🍥']],
-  [['korea'], ['🍚', '🍜', '🥘', '🍢']],
-  [['china'], ['🥟', '🥠', '🥡', '🍜', '🍚', '🫖', '🥮']],
-  [['se_asia'], ['🍜', '🍛', '🍢', '🥭', '🍚', '🥥']],
-  [['s_asia'], ['🍛', '🫓', '🫖', '🍚']],
-  [['switzerland'], ['🧀', '🫕', '🍫']],
-  [['italy'], ['🍕', '🍝', '🍦', '🍷', '☕']],
-  [['spain'], ['🥘', '🫒', '🍷', '🥖']],
-  [['belgium'], ['🧇', '🍟', '🍫', '🍺']],
-  [['netherlands'], ['🧀', '🧇', '🍟']],
-  [['ireland_uk'], ['🫖', '🍳', '🥧', '🍟', '🍺']],
-  [['nordic'], ['☕', '🥐', '🍪', '🥞', '🦐']],
-  [['germany_austria'], ['🥨', '🍺', '🌭', '🥐']],
-  [['france'], ['🥐', '🥖', '🧀', '🍷', '🥞']],
-  [['greece_turkey'], ['🥙', '🫒', '🍢', '☕']],
-  [['middle_east', 'sahara_arabia'], ['🧆', '🥙', '🫓', '☕']],
-  [['russia_west', 'n_asia'], ['🥟', '🫖', '🥞', '🥣']],
-  [['mexico', 'c_america'], ['🌮', '🌯', '🫔', '🥑', '🌶️']],
-  [['n_america'], ['🍔', '🌭', '🍟', '🥧', '🍩', '🥯', '🥞']],
-  [['s_america'], ['🥩', '🧉', '🫓', '🍖']],
-  [['africa'], ['🍲', '🫓', '🍌', '🥜']],
-  [['australia', 'nz'], ['🥧', '🍤', '🍖', '☕']],
-  [['europe'], ['🥖', '🧀', '🍺', '🥐']],
-];
 const foodsAt = (lon: number, lat: number) => FOODS.find(([r]) => at(lon, lat, ...r))?.[1] ?? ['🍞', '🍲', '🍚'];
 
 const at = (lon: number, lat: number, ...regions: string[]) => regions.some((r) => inRegion(r, lon, lat));
@@ -259,7 +234,8 @@ export function natureCell(key: string, emoji: string, tint: string, gx: number,
       if (h < n.cactus) return { emoji: '🌵', tint };
       if (h > 0.96) return { emoji: '🪨', tint };
       if (h > 0.948) return { emoji: '🪾', tint }; // a dead tree
-      break;
+      // Mostly open sand: Twemoji's 🏜️ has a cactus in it, so only now and then.
+      return { emoji: h > 0.92 ? '🏜️' : '', tint: hash(gx * 3 + 1, gy * 7 + 5) < 0.5 ? tint : '#ecd6a4' };
     case 'green':
       if (n.climate === 'tropical' && h < 0.12) return { emoji: '🌴', tint };
       break;
