@@ -298,8 +298,8 @@ const endPointer = (e: PointerEvent) => {
   return pointers.size === 0;
 };
 canvas.addEventListener('pointercancel', (e) => { if (endPointer(e)) { drag = null; canvas.style.cursor = ''; } });
-// Over something you can catch, the cursor becomes a net.
-const NET_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><text x="2" y="26" font-size="26">🥅</text></svg>')}") 16 16, pointer`;
+// Over something you can catch, the cursor becomes a catching hand (🫴).
+const NET_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><text x="2" y="26" font-size="26">🫴</text></svg>')}") 16 16, pointer`;
 let mouse: { x: number; y: number } | null = null;
 canvas.addEventListener('pointerleave', () => { mouse = null; });
 function updateCursor() {

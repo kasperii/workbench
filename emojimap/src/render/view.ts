@@ -13,7 +13,8 @@ import { POI_TABLE } from '../emoji/poi';
 import { prepareSprites, sprite } from '../emoji/sprites';
 import { BRIDGE_EMOJI, CELL_CLASSES, LINE_CLASSES, type LineClass } from '../emoji/table';
 import type { ChunkData } from '../grid/chunk';
-import { CHUNK, chunkKey, globalToLonLat } from '../grid/global';
+import { CHUNK, chunkKey, globalToLonLat, lonLatToGlobal } from '../grid/global';
+import { hotspotsIn } from '../alive/hotspots';
 import { E, N, S, W } from '../grid/lines';
 import { mergeBlocks } from '../grid/merge';
 import type { Camera, Viewport } from '../world/camera';
@@ -127,6 +128,46 @@ export class MapView {
     this.layers.clear();
   }
 
+  /** Famous places with their own emojis (alive/hotspots.ts): landmarks and districts. */
+  private placeHotspots(d: ChunkData, emojis: string[], poiAt: Map<number, unknown>): Set<number> {
+    const placed = new Set<number>();
+    const ox = d.cx * CHUNK, oy = d.cy * CHUNK;
+    const [w, n] = globalToLonLat(d.Z, ox, oy), [e, s] = globalToLonLat(d.Z, ox + CHUNK, oy + CHUNK);
+    const inChunk = (gx: number, gy: number) => gx >= ox && gx < ox + CHUNK && gy >= oy && gy < oy + CHUNK;
+    for (const hs of hotspotsIn(w, s, e, n)) {
+      const [x0, y1] = lonLatToGlobal(d.Z, hs.box[0], hs.box[1]);
+      const [x1, y0] = lonLatToGlobal(d.Z, hs.box[2], hs.box[3]);
+      const pick = (gx: number, gy: number) => hs.emojis[Math.floor(hash(gx * 13 + 7, gy * 31 + 2) * hs.emojis.length)];
+      const cx = Math.floor((x0 + x1) / 2), cy = Math.floor((y0 + y1) / 2);
+      const ok = (i: number) => hs.water || !d.waterKind[i];
+      if (hs.point) {
+        // A landmark: its own cell, always, winning over whatever POI was there.
+        if (!inChunk(cx, cy)) continue;
+        // (Even on water: small islands like Liberty Island are often water at this zoom.)
+        const i = (cy - oy) * CHUNK + (cx - ox);
+        poiAt.delete(i);
+        emojis[i] = hs.emojis[0];
+        placed.add(i);
+        continue;
+      }
+      let shown = 0;
+      for (let gy = Math.max(oy, Math.floor(y0)); gy < Math.min(oy + CHUNK, Math.ceil(y1)); gy++)
+        for (let gx = Math.max(ox, Math.floor(x0)); gx < Math.min(ox + CHUNK, Math.ceil(x1)); gx++) {
+          const i = (gy - oy) * CHUNK + (gx - ox);
+          if (!ok(i) || poiAt.has(i) || hash(gx * 19 + 5, gy * 7 + 11) >= (hs.p ?? 0.3)) continue;
+          emojis[i] = pick(gx, gy);
+          placed.add(i);
+          shown++;
+        }
+      // Smaller than a few cells: the cell at its centre always shows one.
+      if (!shown && inChunk(cx, cy)) {
+        const i = (cy - oy) * CHUNK + (cx - ox);
+        if (ok(i) && !poiAt.has(i)) { emojis[i] = pick(cx, cy); placed.add(i); }
+      }
+    }
+    return placed;
+  }
+
   /**
    * Flags: now and then in cities and towns, and along borders on each side (the country
    * is looked up per candidate cell, so a chunk only pays for a few lookups).
@@ -188,6 +229,7 @@ export class MapView {
       emojis[i] = v.emoji;
       tints[i] = v.tint;
     }
+    const spots = this.placeHotspots(d, emojis, poiAt);
     this.placeFlags(d, emojis, poiAt, cp);
     const emojiAt = (i: number) => emojis[i];
     const sizes = opt.merge === 'off' ? [] : opt.merge === '2' ? [2] : [4, 2];
@@ -203,7 +245,7 @@ export class MapView {
         g.fillStyle = tints[i];
         g.fillRect(x, y, cp, cp);
       }
-      if (d.waterKind[i] && tints[i] !== ICE_TINT) layer.water.push(i); // ice doesn't wave
+      if (d.waterKind[i] && tints[i] !== ICE_TINT && !spots.has(i)) layer.water.push(i); // ice and hotspots don't wave
       if (d.line[i] >= 0) layer.lines.push(i);
       if (merged.covered[i]) continue;
       const poi = poiAt.get(i);

@@ -29,6 +29,12 @@ export function globalToLonLat(Z: number, gx: number, gy: number): [number, numb
   return normToLonLat(gx / s, gy / s);
 }
 
+/** Global cell coordinates (fractional) of a lon/lat at zoom Z. */
+export function lonLatToGlobal(Z: number, lon: number, lat: number): [number, number] {
+  const n = 2 ** Z, r = (lat * Math.PI) / 180;
+  return [((lon + 180) / 360) * n, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n];
+}
+
 export function cellMetersAt(Z: number, gy: number): number {
   const lat = globalToLonLat(Z, 0, gy)[1];
   return (EARTH_CIRCUMFERENCE * Math.cos((lat * Math.PI) / 180)) / 2 ** Z;
