@@ -1,0 +1,155 @@
+/* abritext: AI text that shows it's AI, and unfolds to its source.
+   Theme with the custom properties on .abritext. */
+
+@property --ab {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --haze {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --grain {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.abritext {
+  --abritext-ai-font: 'Martian Mono', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --abritext-human-font: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+  --abritext-grain: 0.55;          /* how far film grain eats into glyphs at its peak, 0..1 */
+  --abritext-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3.6 0 0 0 2.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Prism spectrum, warm side fans left, cool side fans right. */
+  --abritext-red:    rgb(232 28 60 / 0.9);
+  --abritext-orange: rgb(255 110 20 / 0.9);
+  --abritext-amber:  rgb(255 196 50 / 0.55);
+  --abritext-teal:   rgb(20 214 170 / 0.55);
+  --abritext-blue:   rgb(30 110 255 / 0.9);
+  --abritext-violet: rgb(140 50 255 / 0.9);
+  --abritext-haze: 0.45;           /* strength of the spectral bloom behind moving text, 0..1 */
+  --abritext-rest: 0.3px;          /* resting aberration on AI layers */
+
+  position: relative;
+  display: grid;                   /* layers stack in one cell: the deeper text */
+  cursor: zoom-in;
+  touch-action: pan-y;             /* we own pinch; page keeps scrolling */
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+.abritext[data-abritext-last] { cursor: zoom-out; }
+.abritext:focus-visible { outline: 1px dashed currentColor; outline-offset: 0.75em; }
+
+.abritext [data-layer] {
+  grid-area: 1 / 1;
+  align-self: start;
+  margin: 0;
+  perspective: 700px;
+  --ab: 0px;
+}
+.abritext [data-layer='ai'] {
+  font-family: var(--abritext-ai-font);
+  font-stretch: 87.5%;
+  font-weight: 350;
+  --ab: var(--abritext-rest);
+}
+.abritext [data-layer='human'] {
+  font-family: var(--abritext-human-font);
+  font-style: italic;
+}
+
+/* A dispersed spectrum behind the glyphs, along a slight diagonal like a
+   lens edge. Inner stops paint on top, outer ones spread wider and softer,
+   and it all scales with --ab. */
+.abritext [data-layer],
+.abritext .abritext-slat {
+  text-shadow:
+    calc(var(--ab) * -0.25) calc(var(--ab) * -0.08) calc(var(--ab) * 0.2)  var(--abritext-amber),
+    calc(var(--ab) *  0.25) calc(var(--ab) *  0.08) calc(var(--ab) * 0.2)  var(--abritext-teal),
+    calc(var(--ab) * -0.6)  calc(var(--ab) * -0.2)  calc(var(--ab) * 0.3)  var(--abritext-orange),
+    calc(var(--ab) *  0.6)  calc(var(--ab) *  0.2)  calc(var(--ab) * 0.3)  var(--abritext-blue),
+    calc(var(--ab) * -1)    calc(var(--ab) * -0.33) calc(var(--ab) * 0.45) var(--abritext-red),
+    calc(var(--ab) *  1)    calc(var(--ab) *  0.33) calc(var(--ab) * 0.45) var(--abritext-violet);
+}
+
+/* The bloom: soft blobs across the spectrum behind the whole block. It sits
+   on the root, so it tracks the root's height as text grows or shrinks, and
+   it's gradients, not a wide blurred text-shadow, so it stays cheap to paint. */
+.abritext { isolation: isolate; }
+.abritext::before {
+  content: '';
+  position: absolute;
+  inset: -1.25em -2em;
+  z-index: -1;
+  pointer-events: none;
+  opacity: calc(var(--haze, 0) * var(--abritext-haze));
+  /* Feather every edge so the bloom has no box. */
+  --abritext-feather-x: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  --abritext-feather-y: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+  -webkit-mask-image: var(--abritext-feather-x), var(--abritext-feather-y);
+  mask-image: var(--abritext-feather-x), var(--abritext-feather-y);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  background:
+    radial-gradient(38% 55% at 12% 35%, color-mix(in srgb, var(--abritext-orange) 55%, transparent), transparent),
+    radial-gradient(30% 50% at 34% 70%, color-mix(in srgb, var(--abritext-red) 40%, transparent), transparent),
+    radial-gradient(32% 55% at 52% 30%, color-mix(in srgb, var(--abritext-amber) 55%, transparent), transparent),
+    radial-gradient(30% 50% at 68% 72%, color-mix(in srgb, var(--abritext-teal) 50%, transparent), transparent),
+    radial-gradient(34% 55% at 88% 40%, color-mix(in srgb, var(--abritext-violet) 45%, transparent), transparent),
+    radial-gradient(28% 45% at 80% 85%, color-mix(in srgb, var(--abritext-blue) 40%, transparent), transparent);
+}
+
+.abritext .abritext-leaving {
+  position: absolute;
+  inset: 0 0 auto 0;
+  pointer-events: none;
+}
+
+.abritext .abritext-split {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A slat is one rendered line. Its box is padded out (and pulled back with
+   negative margins) so the mask below doesn't clip the fringes and haze. */
+.abritext .abritext-slat {
+  display: block;
+  white-space: nowrap;
+  padding: 1em 1.5em;
+  margin: -1em -1.5em;
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+
+  /* Film grain: a solid layer over noise. As --grain rises the solid layer
+     thins and the noise dissolves glyphs and fringes; at 0 it's invisible. */
+  --abritext-solid: rgb(0 0 0 / calc(1 - var(--grain) * var(--abritext-grain)));
+  -webkit-mask-image: linear-gradient(var(--abritext-solid), var(--abritext-solid)), var(--abritext-noise);
+  mask-image: linear-gradient(var(--abritext-solid), var(--abritext-solid)), var(--abritext-noise);
+  -webkit-mask-size: 100% 100%, 180px 180px;
+  mask-size: 100% 100%, 180px 180px;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  animation: abritext-grain-jitter 240ms steps(1) infinite;
+}
+
+@keyframes abritext-grain-jitter {
+  0%   { -webkit-mask-position: 0 0, 0 0;        mask-position: 0 0, 0 0; }
+  33%  { -webkit-mask-position: 0 0, -61px 37px; mask-position: 0 0, -61px 37px; }
+  66%  { -webkit-mask-position: 0 0, 43px -79px; mask-position: 0 0, 43px -79px; }
+}
+
+.abritext .abritext-sr {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Optional: add class "abritext-js" to <html> in an inline <head> script
+   to avoid a flash of plain text before the entrance runs. */
+.abritext-js .abritext:not(.abritext--entered) { opacity: 0; }
+abri-text:not(.abritext--entered) { opacity: 0; }
