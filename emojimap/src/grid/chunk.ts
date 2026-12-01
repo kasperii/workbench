@@ -10,7 +10,7 @@ import { cellMetersAt, chunkGeo, CHUNK, globalToLonLat, MARGIN, tileZoomFor } fr
 import { rasterLines, thinLine } from './lines';
 
 /** Bump when the build logic changes, so the persistent chunk cache is not reused. */
-export const BUILD_VERSION = 7; // 7: vineyard + orchard classes; 6: failed tile downloads were saved as empty land
+export const BUILD_VERSION = 8; // 8: smaller roads when zoomed in; 7: vineyard + orchard classes
 
 export interface ChunkOptions {
   waterThreshold: number;

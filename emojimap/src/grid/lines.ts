@@ -21,11 +21,14 @@ export function rasterLines(features: GridFeature[], cols: number, rows: number,
 
   for (const f of features) {
     if (f.type !== 2) continue;
-    const ci = LINE_CLASSES.findIndex((c) => c.match(f));
+    const ci = LINE_CLASSES.findIndex((c) => c.match(f) && (!c.maxCellM || cellMeters <= c.maxCellM));
     if (ci >= 0) {
       const m = masks[ci];
       for (const ring of f.rings) for (let k = 1; k < ring.length; k++) walk(ring[k - 1], ring[k], m);
-    } else if (isDensityRoad(f)) {
+    }
+    // Minor roads count towards urban density whether or not they're drawn, so a place
+    // stays city or town at every zoom.
+    if (isDensityRoad(f)) {
       for (const ring of f.rings) for (let k = 1; k < ring.length; k++) addLength(ring[k - 1], ring[k]);
     }
   }

@@ -69,6 +69,8 @@ export interface LineClass {
   color: string;
   width: number; // fraction of cell size, for "strokes" mode
   match: (f: GridFeature) => boolean;
+  /** only drawn when cells are at most this many metres (smaller roads appear as you zoom in) */
+  maxCellM?: number;
 }
 
 const tr = (...cls: string[]) => (f: GridFeature) =>
@@ -87,6 +89,10 @@ export const LINE_CLASSES: LineClass[] = [
   { key: 'motorway', emoji: '🛣️', style: 'heavy', color: '#d9622b', width: 0.24, match: tr('motorway') },
   { key: 'trunk', emoji: '🛣️', style: 'heavy', color: '#e8973f', width: 0.2, match: tr('trunk') },
   { key: 'primary', emoji: null, style: 'light', color: '#a89c8e', width: 0.13, match: tr('primary') },
+  // Smaller roads, once the cells are small enough to show them (in Stockholm: 1, 2 and 3 levels in).
+  { key: 'secondary', emoji: null, style: 'light', color: '#8c8072', width: 0.11, match: tr('secondary'), maxCellM: 90 },
+  { key: 'tertiary', emoji: null, style: 'light', color: '#988d80', width: 0.09, match: tr('tertiary'), maxCellM: 45 },
+  { key: 'minor', emoji: null, style: 'light', color: '#ada396', width: 0.07, match: tr('minor'), maxCellM: 22 },
 ];
 
 /** Minor roads that only count towards urban density. */

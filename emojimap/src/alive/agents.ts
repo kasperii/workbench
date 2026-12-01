@@ -162,7 +162,7 @@ export class World {
         for (let i = 0; i < N2; i++) if (d.lineMasks[li][i] & 15) cells.push(i);
         if (!cells.length) return;
         const isRail = lc.key === 'rail';
-        const per = isRail ? 45 : lc.key === 'motorway' ? 9 : lc.key === 'trunk' ? 12 : 20;
+        const per = isRail ? 45 : ({ motorway: 9, trunk: 12, primary: 20, secondary: 30, tertiary: 45, minor: 90 } as Record<string, number>)[lc.key] ?? 30;
         const count = Math.min(isRail ? 1 : 3, Math.floor(cells.length / per + r()));
         for (let k = 0; k < count; k++) {
           const i = cells[Math.floor(r() * cells.length)];
@@ -171,7 +171,7 @@ export class World {
             home: key, li,
             emojis: isRail ? trainFor(lon, lat, r) : [carFor(lon, lat, lc.key, r)],
             trail: [g], next: g, p: 1,
-            speed: (isRail ? 2.2 : lc.key === 'motorway' ? 1.8 : lc.key === 'trunk' ? 1.4 : 1.0) * (0.8 + r() * 0.4),
+            speed: (isRail ? 2.2 : lc.key === 'motorway' ? 1.8 : lc.key === 'trunk' ? 1.4 : lc.key === 'minor' ? 0.6 : 1.0) * (0.8 + r() * 0.4),
             flip: false,
           };
           this.advance(v);
