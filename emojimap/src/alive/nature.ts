@@ -5,6 +5,7 @@
 import { hash } from './animate';
 import { climateAt, seasonAt, type Climate, type Season } from './climate';
 import { FOODS } from './foods';
+import { HOTSPOT_EMOJI } from './hotspots';
 import { inRegion } from './habitat';
 
 export interface NatureState {
@@ -278,6 +279,7 @@ function inEuropeCentre(n: NatureCtx) {
 
 /** Every emoji this module can produce, with where (for the atlas and sprite loading). */
 export const NATURE_EMOJI: [string, string][] = [
+  ...HOTSPOT_EMOJI,
   ['🧊', 'frozen lake (live weather)'], ['⛸️', 'skater on a frozen lake'], ['🪸', 'coral on warm sea shores'], ['🪷', 'lotus (south & east Asia)'],
   ['❄️', 'snow on the ground'], ['⛄', 'snowman in a snowy park'], ['☃️', 'snowman in a snowy park'],
   ['🌸', 'cherry blossom in spring (Japan, Korea, China)'], ['🍁', 'maple leaves in autumn (Canada, Japan, Korea, NE US)'],

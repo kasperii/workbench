@@ -1,6 +1,8 @@
-# Builds every project folder that has a package.json and publishes the whole workbench to
-# GitHub Pages: index.html at the root, each project's build in its own folder
-# (emojimap/dist → /workbench/emojimap/). Folders without a package.json are copied as they are.
+# Builds every project folder whose package.json has a build script and publishes the whole
+# workbench to GitHub Pages: index.html at the root, each project's build in its own folder
+# (emojimap/dist → /workbench/emojimap/). Other folders are copied as they are.
+# Projects listed in externals.json live in their own repos: each is cloned at its pinned
+# commit, built, and served at /workbench/<name>/.
 name: Deploy to Pages
 
 on:
@@ -32,8 +34,8 @@ jobs:
           cp index.html _site/
           for dir in */; do
             name="${dir%/}"
-            case "$name" in _site|node_modules) continue ;; esac
-            if [ -f "$name/package.json" ]; then
+            case "$name" in _site|_ext|node_modules) continue ;; esac
+            if [ -f "$name/package.json" ] && node -e "process.exit(require('./$name/package.json').scripts?.build ? 0 : 1)"; then
               echo "::group::build $name"
               (cd "$name" && npm ci && npm run build)
               cp -r "$name/dist" "_site/$name"
@@ -41,6 +43,25 @@ jobs:
             else
               cp -r "$name" "_site/$name"
             fi
+          done
+      - name: Build external projects
+        env:
+          EXTERNALS_TOKEN: ${{ secrets.EXTERNALS_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -f externals.json ] || exit 0
+          auth=""
+          [ -n "${EXTERNALS_TOKEN:-}" ] && auth="x-access-token:${EXTERNALS_TOKEN}@"
+          for name in $(jq -r 'keys[]' externals.json); do
+            get() { jq -r --arg n "$name" ".[\$n].$1 // empty" externals.json; }
+            repo=$(get repo); ref=$(get ref); dir=$(get dir); build=$(get build); out=$(get out)
+            echo "::group::external $name ($repo@$ref)"
+            git init -q "_ext/$name"
+            git -C "_ext/$name" fetch -q --depth 1 "https://${auth}github.com/$repo.git" "$ref"
+            git -C "_ext/$name" checkout -q FETCH_HEAD
+            (cd "_ext/$name/${dir:-.}" && bash -c "$build")
+            cp -r "_ext/$name/${dir:-.}/${out:-dist}" "_site/$name"
+            echo "::endgroup::"
           done
       - uses: actions/upload-pages-artifact@v3
         with:
