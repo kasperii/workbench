@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>abritext</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@87.5,350&family=Newsreader:ital,opsz,wght@1,6..72,400&display=swap">
+  <style>
+    abri-text:not(:defined) { opacity: 0; }   /* no flash before the module loads */
+    :root {
+      --paper: #f5f3ee;
+      --ink: #1b1b1a;
+      --muted: #8d8a83;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --paper: #111112; --ink: #e9e6df; --muted: #6f6c66; }
+    }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      display: grid;
+      place-items: start center;   /* pinned top: the text folds in place */
+      padding: 32vh 1.5rem 12vh;
+      box-sizing: border-box;
+    }
+    main { width: min(34rem, 100%); }
+
+    .abritext [data-layer='ai'] {
+      font-size: 0.85rem;
+      line-height: 1.85;
+      letter-spacing: -0.01em;
+    }
+    .abritext [data-layer='human'] {
+      font-size: 1.3rem;
+      line-height: 1.6;
+    }
+
+    .caption {
+      margin-top: 2.5rem;
+      font: 0.65rem/1 'Martian Mono', ui-monospace, monospace;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      gap: 0.9em;
+      opacity: 0;
+      transition: opacity 600ms 400ms;
+    }
+    .caption.on { opacity: 1; }
+    .caption .dots { display: inline-flex; gap: 0.35em; align-items: center; }
+    .caption .dots i {
+      width: 0.4em; height: 0.4em; border-radius: 50%;
+      background: currentColor; opacity: 0.3;
+      transition: opacity 300ms;
+    }
+    .caption .dots i.on { opacity: 1; }
+  </style>
+</head>
+<body>
+  <main>
+    <abri-text id="story">
+      <p data-layer="ai">A resident recalls the 1999 storm that cut power to their building for a week, and how neighbours shared a generator and got to know each other.</p>
+      <p data-layer="ai">The author describes the December 1999 storm from a flat in an older building: the wind arriving at night, almost a week without electricity, and the building slowly organising itself around a generator in the courtyard and a rota for boiling water. Their daughter did homework by candlelight and still remembers it fondly. The author suggests the week brought neighbours closer, while admitting most of that closeness faded once the power came back.</p>
+      <p data-layer="human">I remember the sound before anything else. Not the wind exactly, more the building, a long creak like a ship turning. By morning the street was full of branches and nobody&rsquo;s lights worked. Mr. Lindqvist from the ground floor dragged his generator into the courtyard and ran a cord up the stairwell, and for six days we took turns boiling water on it. My daughter did her maths by candle and claims, to this day, it was the best week of school she ever had. We knew everyone&rsquo;s name by Thursday. I&rsquo;d like to say it lasted. It didn&rsquo;t, really. But I still nod at the woman on the third floor, and she still nods back.</p>
+    </abri-text>
+    <p class="caption" aria-hidden="true">
+      <span class="label">AI summary</span>
+      <span class="dots"><i></i><i></i><i></i></span>
+      <span class="hint">pinch or click</span>
+    </p>
+  </main>
+
+  <script type="module">
+    import './abritext/abri-text.js';
+
+    const el = document.getElementById('story');
+    const caption = document.querySelector('.caption');
+    const dots = caption.querySelectorAll('.dots i');
+
+    el.addEventListener('abritext:change', ({ detail }) => {
+      caption.classList.add('on');
+      caption.querySelector('.label').textContent = detail.label;
+      dots.forEach((d, i) => d.classList.toggle('on', i <= detail.index));
+      caption.querySelector('.hint').textContent =
+        detail.index === detail.count - 1 ? 'pinch out or click to fold' : 'pinch or click';
+    });
+  </script>
+</body>
+</html>

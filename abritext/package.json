@@ -1,0 +1,16 @@
+{
+  "name": "abritext",
+  "version": "0.1.0",
+  "description": "Layered text that marks AI writing with a chromatic-aberration glow and unfolds, like blinds, to the original underneath.",
+  "type": "module",
+  "main": "abritext/abritext.js",
+  "exports": {
+    ".": "./abritext/abritext.js",
+    "./element": "./abritext/abri-text.js",
+    "./abritext.css": "./abritext/abritext.css"
+  },
+  "files": ["abritext/"],
+  "sideEffects": ["./abritext/abri-text.js", "*.css"],
+  "keywords": ["text", "animation", "chromatic-aberration", "ai", "web-component"],
+  "license": "MIT"
+}
