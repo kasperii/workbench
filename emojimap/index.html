@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗺️</text></svg>" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Emoji map</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #fff; color: #222; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+      #map { display: block; position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+      #header { position: absolute; top: 0; left: 0; right: 0; height: 34px; display: flex; align-items: center; gap: 12px; padding: 0 12px; font: 13px/16px ui-monospace, Menlo, monospace; color: #333; white-space: nowrap; border-bottom: 1px solid #eee; background: #fff; z-index: 2; }
+      .hd-name { font-weight: 600; }
+      .hd-coords { color: #777; }
+      .hd-weather { color: #555; }
+      .hd-search input { font: 13px ui-monospace, Menlo, monospace; width: 200px; border: 1px solid #ccc; border-radius: 6px; padding: 3px 8px; }
+      #header button { font: 12px system-ui, sans-serif; border: 1px solid #ccc; background: #fff; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+      .hd-status { color: #888; overflow: hidden; text-overflow: ellipsis; }
+      .hd-bagpanel { position: absolute; top: 38px; left: 12px; width: 420px; max-height: 70vh; overflow: auto; background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,0.12); padding: 10px 12px; font: 12px system-ui, sans-serif; white-space: normal; }
+      .bag-title { font-weight: 600; margin-bottom: 8px; }
+      .bag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+      .bag-item { display: flex; flex-direction: column; align-items: center; padding: 4px; border-radius: 6px; background: #f7f7f5; }
+      .bag-item img { width: 32px; height: 32px; }
+      .bag-item b { font-size: 12px; }
+      .bag-item span { color: #666; font-size: 11px; text-align: center; }
+      .bag-item.unknown { opacity: 0.45; }
+      .bag-item .q { font-size: 24px; line-height: 32px; color: #999; }
+      .bag-hint { color: #888; margin-top: 8px; }
+      #panel-toggle { position: absolute; top: 5px; right: 12px; z-index: 3; font: 12px system-ui, sans-serif; border: 1px solid #ccc; background: #fff; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+      #panel { display: none; z-index: 3; position: absolute; top: 40px; max-height: calc(100% - 60px); overflow: auto; right: 12px; width: 250px; background: rgba(255, 255, 255, 0.94); border: 1px solid #ddd; box-shadow: 0 2px 12px rgba(0,0,0,0.08); border-radius: 8px; padding: 10px 12px; }
+      #panel.open { display: block; }
+      #credits { position: fixed; left: 6px; bottom: 4px; z-index: 2; font: 10px system-ui, sans-serif; color: #666; background: rgba(255,255,255,0.8); padding: 1px 6px; border-radius: 4px; }
+      #credits a { color: inherit; }
+      #panel h1 { font-size: 14px; margin: 0 0 8px; }
+      #panel h2 { display: flex; justify-content: space-between; align-items: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #888; margin: 12px 0 4px; padding-top: 8px; border-top: 1px solid #e6e6e6; }
+      #panel h2:first-of-type { border-top: 0; margin-top: 2px; padding-top: 0; }
+      #panel h2 button { font: 11px system-ui, sans-serif; text-transform: none; letter-spacing: 0; border: 1px solid #ccc; background: #fff; border-radius: 4px; padding: 1px 6px; cursor: pointer; color: #444; }
+      #panel label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 0; }
+      #panel select, #panel input[type=number] { width: 110px; background: #fff; color: inherit; border: 1px solid #ccc; border-radius: 4px; padding: 2px 4px; }
+      #panel input[type=range] { width: 110px; }
+      #status { color: #777; margin-top: 6px; min-height: 1.4em; }
+      #inspect { margin-top: 8px; border-top: 1px solid #ddd; padding-top: 6px; white-space: pre-wrap; font: 12px/1.35 ui-monospace, monospace; color: #444; }
+
+      #atlas { position: fixed; inset: 0; background: #fff; z-index: 10; display: flex; flex-direction: column; }
+      .atlas-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #e3e3e3; }
+      .atlas-count { color: #666; }
+      .atlas-bar button, .atlas-bar input { font: inherit; border: 1px solid #ccc; background: #fff; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+      .atlas-filters button.on { background: #222; color: #fff; border-color: #222; }
+      .atlas-search { width: 160px; cursor: text !important; }
+      .atlas-legend { color: #666; font-size: 12px; }
+      .atlas-legend i, .atlas-detail li i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 3px 0 8px; }
+      .atlas-close { margin-left: auto; }
+      .atlas-main { flex: 1; display: flex; min-height: 0; }
+      .atlas-body { flex: 1; overflow: auto; padding: 4px 14px 40px; }
+      .atlas-body h2 { font-size: 14px; margin: 18px 0 6px; color: #333; }
+      .atlas-grid { display: grid; grid-template-columns: repeat(auto-fill, 40px); gap: 4px; }
+      .atlas-tile { position: relative; width: 40px; height: 40px; padding: 4px; border: 1px solid transparent; border-radius: 6px; background: none; cursor: pointer; }
+      .atlas-tile img { width: 30px; height: 30px; opacity: 0.28; filter: grayscale(1); }
+      .atlas-tile.used img { opacity: 1; filter: none; }
+      .atlas-tile:hover { border-color: #bbb; }
+      .atlas-tile.noted { background: #fff6cc; }
+      .atlas-dots { position: absolute; left: 2px; bottom: 1px; display: flex; gap: 1px; }
+      .atlas-dots i { width: 6px; height: 6px; border-radius: 50%; }
+      .atlas-detail { width: 290px; border-left: 1px solid #e3e3e3; padding: 14px; overflow: auto; }
+      .atlas-detail ul { padding: 0; list-style: none; margin: 8px 0 14px; }
+      .atlas-detail li { margin: 3px 0; }
+      .atlas-detail textarea { width: 100%; box-sizing: border-box; font: inherit; margin-top: 4px; }
+      .atlas-big { width: 72px; height: 72px; }
+      .atlas-detail h3 { margin: 6px 0 2px; }
+      .atlas-meta, .atlas-hint { color: #777; font-size: 12px; margin: 2px 0; }
+    </style>
+  </head>
+  <body>
+    <canvas id="map"></canvas>
+    <div id="header"></div>
+    <div id="panel"></div>
+    <script type="module" src="/src/main.ts"></script>
+      <div id="credits">
+      <a href="../">← Workbench</a> ·
+      Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors ·
+      tiles <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> / <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a> ·
+      weather <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> ·
+      emoji <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener">Twemoji</a> (CC BY 4.0) ·
+      borders <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>
+    </div>
+  </body>
+</html>

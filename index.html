@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛠️</text></svg>" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Workbench · Kasper Karlgren</title>
+    <meta name="description" content="Small tools and experiments in progress, by Kasper Karlgren." />
+    <style>
+      :root { --paper: #fbfaf6; --ink: #111; --muted: #6b6b66; --rule: #dcdad2; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, sans-serif; }
+      main { max-width: 680px; margin: 0 auto; padding: 56px 20px 80px; }
+      header { margin-bottom: 36px; }
+      h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.01em; }
+      header p { margin: 0; color: var(--muted); }
+      header a { color: inherit; }
+      ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+      li { display: grid; grid-template-columns: 44px 1fr; gap: 0 14px; padding: 18px 0; border-bottom: 1px solid var(--rule); }
+      .no { font: 13px/1.9 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+      .meta { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); margin-bottom: 2px; }
+      h2 { font-size: 18px; margin: 0 0 4px; }
+      h2 a { color: inherit; text-decoration: none; }
+      h2 a:hover { text-decoration: underline; }
+      li p { margin: 0; }
+      .status { display: inline-block; border: 1px solid var(--ink); border-radius: 3px; padding: 0 5px; margin-left: 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink); }
+      footer { margin-top: 32px; color: var(--muted); font-size: 14px; }
+      footer a { color: inherit; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Workbench</h1>
+        <p>Small tools and experiments in progress, by <a href="https://kasperii.github.io/">Kasper Karlgren</a>. Rough edges included.</p>
+      </header>
+
+      <!--
+        One <li> per project, newest first. To add one: copy an entry, bump the number,
+        and put the project in its own folder next to this file (see README.md).
+      -->
+      <ol>
+        <li>
+          <span class="no">01</span>
+          <div>
+            <div class="meta">2026-11 · <span class="status">in progress</span></div>
+            <h2><a href="emojimap/">🗺️ Emojimap</a></h2>
+            <p>The world as a grid of emojis, made from live OpenStreetMap data. Explore any city and see its weather, seasons, animals to catch, local food and flags.</p>
+          </div>
+        </li>
+      </ol>
+
+      <footer><a href="https://kasperii.github.io/">← kasperii.github.io</a></footer>
+    </main>
+  </body>
+</html>
