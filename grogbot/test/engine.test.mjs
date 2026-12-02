@@ -200,3 +200,178 @@ test('Campari & vermouth built in a highball gives a long twist', () => {
     assert.match(specText(r), /soda water/);
   }
 });
+
+// ---- Tiki additions and the Lowball label ----
+const TIKI = ['mai-tai', 'painkiller', 'pina-colada', 'navy-grog', 'rum-swizzle'];
+
+test('tiki mixes exist, are labelled honestly and never claim the exact classic', () => {
+  for (const mix of TIKI) {
+    const rs = many(80, { holds: { mix } }, 8).filter(ok);
+    assert.ok(rs.length > 0, mix);
+    for (const r of rs) {
+      assert.equal(r.reels.mix.id, mix);
+      assert.notEqual(r.matchKind, 'classic', `${mix}: ${r.title}`);
+      assert.doesNotMatch(r.title, /^(Mai Tai|Painkiller|Piña Colada|Navy Grog|Queen's Park Swizzle)$/);
+    }
+  }
+  const mt = pull({ holds: { spirit: 'dark-rum', mix: 'mai-tai' }, rng: seeded(3) });
+  assert.match(mt.note, /close to the mai tai, but not the real thing/i);
+});
+
+test('tiki exclusions: rum group, nuts (orgeat) and dairy (cream of coconut) are respected', () => {
+  for (const mix of TIKI) assert.equal(countAvailable({ holds: { mix, spirit: 'dark-rum' }, excludeSpirits: ['rum'] }), 0, mix);
+  assert.equal(countAvailable({ holds: { mix: 'mai-tai' }, excludeAllergens: ['nuts'] }), 0);
+  assert.equal(countAvailable({ holds: { mix: 'painkiller' }, excludeAllergens: ['dairy'] }), 0);
+  assert.equal(countAvailable({ holds: { mix: 'pina-colada' }, excludeAllergens: ['dairy'] }), 0);
+  clean({ excludeAllergens: ['nuts', 'dairy'] }, /orgeat|almond|cream of coconut|\bcream\b/, 400);
+  for (const r of many(60, { holds: { mix: 'mai-tai' }, excludeSpirits: ['rum'] }, 4).filter(ok))
+    assert.doesNotMatch(r.reels.spirit.id, /rum/);
+  // Holds still win: a held base the mix does not support is a no-match, not a fallback.
+  assert.equal(pull({ holds: { mix: 'painkiller', spirit: 'gin' } }).empty, true);
+});
+
+test('tiki glass and method semantics hold', () => {
+  for (const r of many(60, { holds: { mix: 'mai-tai' } }, 2).filter(ok)) {
+    assert.equal(r.reels.glass.id, 'rocks');
+    assert.equal(r.reels.method.id, 'shaken');
+  }
+  for (const r of many(60, { holds: { mix: 'painkiller' } }, 2).filter(ok)) assert.equal(r.reels.glass.id, 'highball');
+  const sw = many(60, { holds: { mix: 'rum-swizzle' } }, 2).filter(ok);
+  assert.ok(sw.length > 0);
+  for (const r of sw) assert.match(specText(r), /mint leaves/);
+  const grog = pull({ holds: { mix: 'navy-grog', spirit: 'dark-rum', method: 'shaken' }, rng: seeded(1) });
+  assert.match(specText(grog), /soda water \(add after\)/);
+});
+
+test('rocks glass id is kept but displayed as Lowball in labels and instructions', () => {
+  const rs = many(300, { holds: { glass: 'rocks' } }, 12).filter(ok);
+  assert.ok(rs.length > 0);
+  for (const r of rs) {
+    assert.equal(r.reels.glass.id, 'rocks');
+    assert.equal(r.glassKey, 'rocks');
+    assert.equal(r.reels.glass.label, 'Lowball');
+    assert.match(r.subtitle, /Lowball$/);
+    assert.doesNotMatch(text(r), /\brocks (glass|instead)|in a rocks\b/);
+    if (/ in a /.test(r.orderLine)) assert.match(r.orderLine, /in a lowball glass/);
+  }
+  const alt = many(120, { holds: { spirit: 'gin', mix: 'lime-syrup', glass: 'rocks' } }, 6).filter(ok);
+  assert.ok(alt.length > 0);
+  for (const r of alt) assert.match(r.title + r.note, /lowball glass instead of coupe glass/i);
+  const old = pull({ holds: { spirit: 'bourbon', mix: 'sugar-bitters', method: 'stirred' }, rng: seeded(1) });
+  assert.equal(old.reels.glass.id, 'rocks');
+  assert.equal(old.title, 'Old Fashioned');
+  const built = pull({ holds: { spirit: 'gin', mix: 'campari-sweet', method: 'built', glass: 'rocks' }, rng: seeded(1) });
+  assert.equal(built.reels.method.label, 'Built over ice');
+});
+
+// ---- Tiki notes: close-to wording, method-specific prep, no unsupported claims ----
+const tikiAll = (mix, extra = {}) => many(150, { holds: { mix, ...extra } }, 5).filter(ok);
+
+test('tiki close-to notes are cautious and never claim an original spec', () => {
+  const cases = [['dark-rum', 'mai-tai', /mai tai/i], ['dark-rum', 'painkiller', /painkiller/i], ['white-rum', 'pina-colada', /piña colada/i],
+    ['dark-rum', 'navy-grog', /navy grog/i], ['dark-rum', 'rum-swizzle', /queen's park swizzle/i]];
+  for (const [spirit, mix, name] of cases) {
+    const r = pull({ holds: { spirit, mix }, rng: seeded(2) });
+    assert.match(r.note, /^Close to the /, mix);
+    assert.match(r.note, name, mix);
+    assert.match(r.note, /not the real thing/, mix);
+    assert.doesNotMatch(r.note, /navy-strength|\b6 cl\b|the original uses/i, mix);
+  }
+  const pk = pull({ holds: { spirit: 'dark-rum', mix: 'painkiller' }, rng: seeded(2) });
+  assert.match(pk.note, /published recipes vary/);
+});
+
+test('tiki base amounts: highball and fizz use 4.5 cl, sours 5 cl', () => {
+  const base = (r) => parseFloat(r.specs[0].amount);
+  for (const [mix, cl] of [['painkiller', 4.5], ['pina-colada', 4.5], ['rum-swizzle', 4.5], ['mai-tai', 5], ['navy-grog', 5]])
+    assert.equal(base(pull({ holds: { spirit: 'dark-rum', mix }, rng: seeded(1) })), cl, mix);
+});
+
+test('swizzle note tells the user to churn over crushed ice, on every base', () => {
+  const rs = tikiAll('rum-swizzle');
+  assert.ok(rs.length > 0);
+  for (const r of rs) {
+    assert.equal(r.reels.method.id, 'built');
+    assert.match(r.note, /crushed ice/i);
+    assert.match(r.note, /churn/i);
+    assert.match(r.note, /swizzle stick or bar spoon/i);
+    assert.doesNotMatch(r.note, /shake|strain/i);
+  }
+});
+
+test('Mai Tai riff carries shake-and-strain prep, consistent with its method and glass', () => {
+  const rs = tikiAll('mai-tai');
+  assert.ok(rs.length > 0);
+  for (const r of rs) {
+    assert.equal(r.reels.method.id, 'shaken');
+    assert.equal(r.reels.glass.id, 'rocks');
+    assert.match(r.note, /Shake with ice, then strain over fresh crushed ice/);
+    assert.doesNotMatch(r.note, /churn|build over|blend/i);
+  }
+  // Prep is also present on non-close-to bases (twistOf branch).
+  const alt = pull({ holds: { spirit: 'tequila', mix: 'mai-tai' }, rng: seeded(1) });
+  assert.match(alt.note, /^A twist:/);
+  assert.match(alt.note, /Shake with ice/);
+});
+
+test('Piña colada note acknowledges the lime and the shaken, not-blended method', () => {
+  for (const r of tikiAll('pina-colada')) {
+    assert.match(specText(r), /lime juice/);
+    assert.match(r.note, /shake|shaken/i);
+    assert.match(r.note, /lime/i);
+  }
+  const close = pull({ holds: { spirit: 'white-rum', mix: 'pina-colada' }, rng: seeded(4) });
+  assert.match(close.note, /no lime/);
+  assert.match(close.note, /shaken with a little lime added/);
+  assert.match(close.note, /Not blended/);
+});
+
+test('coconut cream stays conservatively flagged as dairy without claiming it is allergen-safe', () => {
+  for (const mix of ['painkiller', 'pina-colada']) {
+    assert.equal(countAvailable({ holds: { mix }, excludeAllergens: ['dairy'] }), 0, mix);
+    for (const r of tikiAll(mix)) {
+      assert.match(r.note, /conservative name match/);
+      assert.match(r.note, /check the label/i);
+      assert.doesNotMatch(r.note, /dairy-free|allergen-free|\bsafe\b|no dairy/i);
+    }
+  }
+  // Other tiki drinks have no coconut caveat.
+  for (const mix of ['mai-tai', 'navy-grog', 'rum-swizzle']) for (const r of tikiAll(mix)) assert.doesNotMatch(r.note, /conservative name match/);
+});
+
+test('tiki serves: prep matches the serve method, soda topped after, no conflicting instructions', () => {
+  const grog = tikiAll('navy-grog');
+  assert.ok(grog.length > 0);
+  for (const r of grog) {
+    assert.match(r.note, /Top with Soda water after shaking and straining/);
+    assert.match(r.note, /strain over fresh crushed ice/);
+    assert.doesNotMatch(r.note, /build|churn/i);
+    assert.match(specText(r), /soda water \(add after\)/);
+  }
+  // Every tiki serve (including any generated variant or alternative) must match its own method label.
+  for (const mix of TIKI) for (const r of tikiAll(mix)) {
+    const m = r.reels.method.id;
+    if (m !== 'shaken') assert.doesNotMatch(r.note, /Shake with ice, then strain/, `${mix} ${m}`);
+    if (m !== 'built') assert.doesNotMatch(r.note, /churn/i, `${mix} ${m}`);
+  }
+});
+
+test('generated method variants never inherit tiki prep', () => {
+  assert.deepEqual(MIX_PACKAGES.filter((m) => m.prep).map((m) => m.id).sort(), [...TIKI].sort());
+  // Variants of non-tiki mixes (long, egg, short...) keep their own notes.
+  for (const mix of ['orgeat-lime', 'pineapple-chili']) {
+    const rs = many(200, { holds: { mix } }, 3).filter(ok);
+    assert.ok(rs.length > 0, mix);
+    for (const r of rs) assert.doesNotMatch(r.note, /churn|Shake with ice, then strain over fresh/, mix);
+  }
+});
+
+test('tiki specs stay reasonable in total volume, even with nudges', () => {
+  const total = (r) => r.specs.reduce((a, s) => a + (/ cl$/.test(s.amount) ? parseFloat(s.amount) : 0), 0);
+  for (const mix of TIKI) for (const nudges of [{}, { stiff: true }, { sweet: true }, { dry: true }]) {
+    for (const r of many(40, { holds: { mix }, nudges }, 9).filter(ok)) {
+      const t = total(r), max = r.reels.glass.id === 'highball' ? 24 : 16;
+      assert.ok(t >= 8 && t <= max, `${mix} ${JSON.stringify(nudges)} ${t} cl`);
+    }
+  }
+});

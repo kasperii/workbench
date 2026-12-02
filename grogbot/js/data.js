@@ -20,7 +20,8 @@ export const SPIRITS = [
 
 export const GLASSES = {
   coupe: { id: 'coupe', label: 'Coupe' },
-  rocks: { id: 'rocks', label: 'Rocks' },
+  // Display label only: the id stays 'rocks' (artwork, holds and canonical glass values key off it).
+  rocks: { id: 'rocks', label: 'Lowball' },
   highball: { id: 'highball', label: 'Highball' },
   flute: { id: 'flute', label: 'Flute' },
   wine: { id: 'wine', label: 'Wine glass' },
@@ -229,6 +230,38 @@ export const MIX_PACKAGES = [
     [t('Whole egg', '1 whole egg'), cl('Simple syrup', 1.5)], [2, 0, 0, 2, 0], 'back',
     { kind: 'twist', type: 'Flip', method: 'dry-shake', altGlasses: [], twistOf: 'the old flip template: spirit, whole egg, sugar, grated nutmeg', garnishes: ['nutmeg', 'none'] }),
 
+  // ---- Tiki: rum-led drinks built on our standard family quantities (4.5 cl base for highball and fizz, 5 cl for sours).
+  // The real tiki classics differ in detail, so they are listed as 'close to' (ca) and never named as exact; other bases
+  // get honest generic names. `prep` is method-specific advice shown only on the mix's own method (never on generated
+  // method variants); `caveat` is always shown. Both exist because close-to notes suppress twistOf. ----
+  mix('mai-tai', 'Orgeat, orange curaçao & lime', 'sour', { 'dark-rum': 3, 'white-rum': 2, 'rum-brandy': 2, brandy: 1, tequila: 1 },
+    [cl('Lime juice', 2), cl('Orange curaçao', 1.5), cl('Orgeat', 1.5)], [2, 2, 0, 2, 0], 'back',
+    { kind: 'twist', type: 'Orgeat-Curaçao Sour', glass: 'rocks', altGlasses: [], garnishes: ['mint', 'lime-wheel', 'cherry'],
+      twistOf: 'the sour template with orange curaçao and almond orgeat',
+      prep: 'Shake with ice, then strain over fresh crushed ice if you have it.' }),
+  mix('painkiller', 'Pineapple, orange & cream of coconut', 'highball', { 'dark-rum': 3, 'white-rum': 2, 'rum-brandy': 1 },
+    [cl('Pineapple juice', 9), cl('Orange juice', 3), cl('Cream of coconut', 3)], [3, 1, 0, 1, 2], 'back',
+    { kind: 'twist', type: 'Pineapple-Orange-Coconut Cooler', method: 'shaken', garnishes: ['nutmeg', 'orange-slice', 'cherry'],
+      twistOf: 'a tall rum cooler with pineapple, orange and cream of coconut',
+      prep: 'Shake with ice, then strain over fresh ice.',
+      caveat: "The dairy flag is a conservative name match on 'cream'. Cream of coconut is a coconut product, not dairy cream, but check the label." }),
+  mix('pina-colada', 'Pineapple & cream of coconut', 'highball', { 'white-rum': 3, 'dark-rum': 2, 'rum-brandy': 1, vodka: 1 },
+    [cl('Pineapple juice', 9), cl('Cream of coconut', 3), cl('Lime juice', 0.5)], [3, 1, 0, 1, 2], 'back',
+    { kind: 'twist', type: 'Pineapple-Coconut Cooler', method: 'shaken', garnishes: ['cherry', 'orange-slice', 'none'],
+      twistOf: 'a tall rum cooler with pineapple, cream of coconut and a little lime, in the spirit of the Piña Colada',
+      prep: 'Shake with ice, then strain over fresh ice. Not blended.',
+      caveat: "The dairy flag is a conservative name match on 'cream'. Cream of coconut is a coconut product, not dairy cream, but check the label." }),
+  mix('navy-grog', 'Lime, grapefruit, honey & soda', 'sour', { 'dark-rum': 3, 'white-rum': 2, 'rum-brandy': 2, bourbon: 1 },
+    [cl('Lime juice', 2), cl('Grapefruit juice', 2), cl('Honey syrup', 1.5), cl('Soda water', 3)], [2, 2, 0, 2, 1], 'spec',
+    { kind: 'twist', type: 'Honey-Grapefruit Sour', glass: 'rocks', altGlasses: [], garnishes: ['lime-wheel', 'mint', 'orange-slice'],
+      twistOf: 'a grog-style sour: spirit, lime, grapefruit, honey, a splash of soda',
+      prep: 'Shake the rest with ice, then strain over fresh crushed ice if you have it.' }),
+  mix('rum-swizzle', 'Lime, demerara, mint & bitters', 'fizz', { 'dark-rum': 3, 'white-rum': 2, 'rum-brandy': 1, gin: 1 },
+    [t('Mint leaves', '8 leaves'), cl('Lime juice', 2.5), cl('Demerara syrup', 1.5), d('Angostura bitters', 4)], [1, 2, 1, 2, 2], 'back',
+    { kind: 'twist', type: 'Swizzle', method: 'built', garnishes: ['mint', 'lime-wheel'],
+      twistOf: 'a swizzle-style drink: mint, lime, demerara and bitters over crushed ice',
+      prep: 'Add everything to the glass, fill with crushed ice and churn (swizzle) with a swizzle stick or bar spoon until the outside frosts, then top up with more crushed ice.' }),
+
   // ---- Curated experiments: credible, proportioned, but no classic behind them. Order by spec. ----
   mix('pineapple-chili', 'Pineapple, lime & chili agave', 'sour', { tequila: 3, 'white-rum': 2, vodka: 1, gin: 1, 'dark-rum': 1, 'rum-brandy': 1 },
     [cl('Pineapple juice', 3), cl('Lime juice', 2), cl('Chili-agave syrup', 1.5)], [2, 2, 0, 2, 0], 'spec',
@@ -362,6 +395,11 @@ export const CLASSICS = [
   c('Hugo', 'aperitivo', 'elderflower-spritz', 'Elderflower, mint, prosecco'),
   c('Kir', 'aperitivo', 'kir'),
   c('French 75', 'gin', 'champagne-lemon'), c('French 75 (cognac)', 'brandy', 'champagne-lemon', 'Cognac version, old-school'),
+  ca('Mai Tai', 'dark-rum', 'mai-tai', 'published recipes vary, but are usually more rum-forward, with less orgeat and curaçao than this spec'),
+  ca('Painkiller', 'dark-rum', 'painkiller', 'published recipes vary in rum amount and proportions; this is a generic shaken version with a 4.5 cl base'),
+  ca('Piña Colada', 'white-rum', 'pina-colada', 'the classic is usually blended with ice and has no lime; this one is shaken with a little lime added'),
+  ca('Navy Grog', 'dark-rum', 'navy-grog', 'published recipes vary, but often blend several rums and are served over crushed ice; this uses one base'),
+  ca("Queen's Park Swizzle", 'dark-rum', 'rum-swizzle', 'published recipes vary in rum amount and sweetener; this one is built and churned with demerara syrup'),
   c('Espresso Martini', 'vodka', 'coffee-liqueur'),
   c('White Russian', 'vodka', 'cream-coffee'),
   c('Brandy Alexander', 'brandy', 'cream-cacao'), c('Alexander', 'gin', 'cream-cacao', 'Original gin version'),
