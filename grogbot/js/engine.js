@@ -59,7 +59,7 @@ const RECIPES = SPIRITS.flatMap((spirit) => MIX_PACKAGES.filter((m) => m.spirits
   add({ method: r.method, glass: r.glass, canonical: true, factor: 1 });
   for (const g of canonGlasses) if (g !== r.glass) add({ method: r.method, glass: g, canonical: true, factor: 0.5 });
   for (const g of mix.altGlasses ?? fam.altGlasses ?? []) if (!canonGlasses.has(g))
-    add({ method: r.method, glass: g, canonical: false, factor: 0.4, alterations: [`in a ${GLASSES[g].label.toLowerCase()} instead of ${glassWord(r.glass)}`] });
+    add({ method: r.method, glass: g, canonical: false, factor: 0.4, alterations: [`in a ${glassWord(g)} instead of ${glassWord(r.glass)}`] });
   for (const m of mix.altMethods ?? fam.altMethods ?? []) if (m !== r.method && METHODS[m])
     add({ method: m, glass: r.glass, canonical: false, factor: 0.35, alterations: [`${METHODS[m].label.toLowerCase()} instead of ${METHODS[r.method].label.toLowerCase()}`] });
   for (const v of VARIANTS) {
@@ -287,6 +287,9 @@ function build(c, o, rng, availableCount) {
         ? `Same mix as the ${canon.name}, which is classically made with ${say(S[canon.spirit])}. This is a riff, not that drink.`
         : `Same mix as a familiar classic, styled with ${say(spirit)} instead. This is a riff, not that drink.`;
     } else if (!note) note = matchKind === 'twist' ? 'A twist on a familiar format: order it by spec.' : 'No classic for this one: order it by spec.';
+    // Mix prep applies only on the mix's own method (never on generated method variants); the caveat always shows.
+    const extra = [!c.variant && c.method === c.r.method && mix.prep, mix.caveat].filter(Boolean);
+    if (extra.length) note = `${note} ${extra.join(' ')}`;
   }
   if (after.length) {
     const verb = { shaken: ['shaking and straining', 'shake'], 'dry-shake': ['shaking and straining', 'shake'], stirred: ['stirring and straining', 'stir'], thrown: ['rolling', 'roll'] }[c.method] || ['mixing', 'mix'];
