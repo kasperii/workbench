@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org; connect-src 'self' https://api.open-meteo.com https://commons.wikimedia.org https://upload.wikimedia.org https://thumb.wikimedia.org; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="color-scheme" content="light">
+<title>Choose Your Shoes</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="bar">
+  <div class="wrap bar-in">
+    <nav aria-label="Sections" class="bar-nav">
+      <button type="button" class="tab" data-view="today">Today</button>
+      <button type="button" class="tab" data-view="shoes">Your shoes <span id="count" class="count"></span></button>
+    </nav>
+    <button type="button" id="btn-settings" class="tab tab-settings" aria-haspopup="dialog">Privacy &amp; storage</button>
+    <p id="save-status" class="bar-status"></p>
+  </div>
+</div>
+
+<header class="mast">
+  <div class="wrap">
+    <p class="mast-line"><span>The wardrobe you already own</span><span id="today-date"></span></p>
+    <h1 class="mast-title">Choose <em>Your</em> Shoes</h1>
+  </div>
+</header>
+
+<div class="wrap"><section id="consent" aria-labelledby="consent-h"></section></div>
+
+<main id="main" class="wrap" tabindex="-1">
+  <div id="view"></div>
+  <noscript><p class="alert">This page needs JavaScript to run. It uses no external scripts. Loading the page itself still reveals your IP address to its host, GitHub Pages.</p></noscript>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p>No account, no tracking, no cookies, no analytics, no web fonts. This page is hosted on GitHub Pages, which, like any web host, can log the IP address of whoever loads it.</p>
+    <p>The page contacts Open-Meteo only when you press the location button, and Wikimedia Commons only when you press an image search button. Your collection is never uploaded. Words you type into an image search may describe a shoe, and are sent to Wikimedia if you press search.</p>
+  </div>
+</footer>
+
+<dialog id="dlg-settings" aria-labelledby="dlg-settings-h"></dialog>
+<dialog id="dlg-shoe" aria-labelledby="dlg-shoe-h"></dialog>
+<dialog id="dlg-confirm" aria-labelledby="dlg-confirm-h"></dialog>
+<div id="live" class="sr" role="status" aria-live="polite"></div>
+</body>
+</html>
