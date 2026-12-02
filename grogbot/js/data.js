@@ -41,15 +41,50 @@ export const GARNISHES = [
   ['nutmeg', 'Grated nutmeg'], ['grapefruit-twist', 'Grapefruit twist'],
 ].map(([id, label]) => ({ id, label }));
 
+// ---- Ingredient metadata: allergens and spirit groups, estimated from ingredient names ----
+// These are conservative name-based ESTIMATES, not allergy guarantees. Brands, house-made syrups and cross-contact
+// are not modelled; the UI should say so. Only the five switches below are tracked; nothing else is checked.
+export const ALLERGENS = ['egg', 'dairy', 'fish', 'nuts', 'sulfites'];
+export const ALLERGEN_NOTE = 'Allergen flags are estimates from ingredient names (egg, dairy, fish, nuts, sulfites only), not an allergy guarantee. Check labels and ask the bar.';
+const ALLERGEN_RE = {
+  egg: /\begg/i,
+  dairy: /\bcream\b|milk|butter|yogh?urt|cheese|whey/i,           // explicit cream, not "crème de cacao"
+  fish: /worcestershire|anchov|fish/i,
+  nuts: /orgeat|almond|amaretto|hazelnut|nocino|walnut|pistachio|pecan|frangelico|\bnut\b|\bnuts\b/i,
+  sulfites: /wine|vermouth|prosecco|champagne|sparkling|sherry|\bport\b|vinegar|shrub|worcestershire|hot sauce|\bcava\b|lillet/i,
+};
+// Spirit groups the UI can exclude. Ingredients count too (e.g. the peated scotch float is whiskey on any base).
+export const SPIRIT_GROUP_NAMES = ['whiskey', 'rum', 'gin', 'vodka', 'tequila', 'brandy', 'aperitivo'];
+const GROUP_RE = {
+  whiskey: /scotch|whisk(e)?y|bourbon|\brye\b/i,
+  rum: /\brum\b|rhum|cacha[cç]a/i,
+  gin: /\bgin\b/i,
+  vodka: /vodka/i,
+  tequila: /tequila|mezcal/i,
+  brandy: /brandy|cognac|calvados|armagnac|pisco/i,
+  aperitivo: /campari|aperol|aperitivo|suze|cynar|amaro|fernet/i,   // bitter liqueurs count; Prosecco alone does not
+};
+export const SPIRIT_GROUPS = {
+  gin: ['gin'], vodka: ['vodka'], 'white-rum': ['rum'], 'dark-rum': ['rum'], tequila: ['tequila'],
+  bourbon: ['whiskey'], rye: ['whiskey'], scotch: ['whiskey'], brandy: ['brandy'], aperitivo: ['aperitivo'],
+  'gin-calvados': ['gin', 'brandy'], 'rum-brandy': ['rum', 'brandy'],
+};
+export const allergensIn = (ings) => ALLERGENS.filter((a) => ings.some((i) => ALLERGEN_RE[a].test(i.name)));
+export const groupsIn = (ings) => SPIRIT_GROUP_NAMES.filter((g) => ings.some((i) => GROUP_RE[g].test(i.name)));
+// Fizzy ingredients are never shaken or rolled: they are topped after.
+export const CARBONATED = /soda|tonic|ginger beer|ginger ale|cola|prosecco|champagne|sparkling/i;
+// Garnish / glass pairings that make no sense (nothing else is banned; pools are already curated per mix).
+export const GLASS_GARNISH_BAN = { flute: ['salt-rim', 'olive', 'nutmeg', 'orange-slice'], wine: ['salt-rim', 'nutmeg'] };
+
 export const FAMILIES = {
-  sour: { method: 'shaken', glass: 'coupe', garnishes: ['lemon-twist', 'lime-wheel', 'cherry', 'none'], baseCl: 5 },
-  'spirit-forward': { method: 'stirred', glass: 'coupe', garnishes: ['lemon-twist', 'orange-twist', 'cherry', 'olive', 'none'], baseCl: 5 },
+  sour: { method: 'shaken', glass: 'coupe', altGlasses: ['rocks'], garnishes: ['lemon-twist', 'lime-wheel', 'cherry', 'none'], baseCl: 5 },
+  'spirit-forward': { method: 'stirred', glass: 'coupe', altGlasses: ['rocks'], garnishes: ['lemon-twist', 'orange-twist', 'cherry', 'olive', 'none'], baseCl: 5 },
   'old-fashioned': { method: 'stirred', glass: 'rocks', garnishes: ['orange-twist', 'lemon-twist', 'cherry'], baseCl: 6 },
-  negroni: { method: 'stirred', glass: 'rocks', garnishes: ['orange-twist', 'orange-slice', 'lemon-twist'], baseCl: 3 },
+  negroni: { method: 'stirred', glass: 'rocks', garnishes: ['orange-twist', 'orange-slice', 'lemon-twist', 'grapefruit-twist'], baseCl: 3 },
   highball: { method: 'built', glass: 'highball', garnishes: ['lime-wheel', 'lemon-twist', 'orange-slice', 'mint', 'grapefruit-twist'], baseCl: 4.5 },
   fizz: { method: 'shaken', glass: 'highball', garnishes: ['lemon-twist', 'lime-wheel', 'cherry', 'mint'], baseCl: 4.5 },
-  spritz: { method: 'built', glass: 'wine', garnishes: ['orange-slice', 'lemon-twist', 'olive'], baseCl: 0 },
-  rich: { method: 'shaken', glass: 'coupe', garnishes: ['nutmeg', 'cherry', 'none'], baseCl: 4.5 },
+  spritz: { method: 'built', glass: 'wine', altGlasses: ['highball'], garnishes: ['orange-slice', 'lemon-twist', 'olive'], baseCl: 3 },
+  rich: { method: 'shaken', glass: 'coupe', altGlasses: ['rocks'], garnishes: ['nutmeg', 'cherry', 'none'], baseCl: 4.5 },
 };
 
 // Ingredient shorthands: cl = centilitres, d = dashes, t = free text.
@@ -58,8 +93,15 @@ const d = (name, n) => ({ name, dash: n });
 const t = (name, text) => ({ name, text });
 
 // Mix package: scores are [sweet, sour, bitter, stiff, long] (0-3).
-const mix = (id, label, family, spirits, ingredients, [sweet, sour, bitter, stiff, long], tier = 'well', extra = {}) =>
-  ({ id, label, family, spirits, ingredients, sweet, sour, bitter, stiff, long, allergens: [], tier, ...extra });
+// extra: method/glass/garnishes/altGlasses overrides, kind ('twist'|'experimental' for curated mixes), type (name suffix),
+// twistOf / blurb (honest one-line description), noBase (drink has no base-spirit line).
+const mix = (id, label, family, spirits, ingredients, [sweet, sour, bitter, stiff, long], tier = 'well', extra = {}) => {
+  const { allergens: more = [], ...rest } = extra;
+  return {
+    id, label, family, spirits, ingredients, sweet, sour, bitter, stiff, long, tier, ...rest,
+    allergens: [...new Set([...allergensIn(ingredients), ...more])], contains: groupsIn(ingredients),
+  };
+};
 
 const SOURBASE = { gin: 3, vodka: 1, 'white-rum': 2, 'dark-rum': 2, tequila: 2, bourbon: 3, rye: 3, scotch: 2, brandy: 3, 'gin-calvados': 2, 'rum-brandy': 2 };
 const WHISKEYS = { bourbon: 3, rye: 3, scotch: 2 };
@@ -67,10 +109,10 @@ const WHISKEYS = { bourbon: 3, rye: 3, scotch: 2 };
 export const MIX_PACKAGES = [
   // Sours
   mix('lemon-syrup', 'Lemon & simple syrup', 'sour', SOURBASE,
-    [cl('Lemon juice', 2.5), cl('Simple syrup', 1.5)], [2, 2, 0, 2, 0]),
+    [cl('Lemon juice', 2.5), cl('Simple syrup', 1.5)], [2, 2, 0, 2, 0], 'well', { garnishes: ['lemon-twist', 'orange-slice', 'cherry', 'none'] }),
   mix('lemon-egg', 'Lemon, syrup & egg white', 'sour', { ...SOURBASE, vodka: 1 },
     [cl('Lemon juice', 2.5), cl('Simple syrup', 1.5), t('Egg white', '1 egg white')], [2, 2, 0, 2, 0], 'well',
-    { method: 'dry-shake', allergens: ['egg'] }),
+    { method: 'dry-shake' }),
   mix('lime-syrup', 'Lime & simple syrup', 'sour', { 'white-rum': 3, gin: 3, vodka: 2, 'dark-rum': 2, tequila: 2, 'rum-brandy': 1 },
     [cl('Lime juice', 2.5), cl('Simple syrup', 1.5)], [2, 2, 0, 2, 0]),
   mix('lime-agave', 'Lime & agave', 'sour', { tequila: 3, 'white-rum': 1, 'dark-rum': 1, gin: 1 },
@@ -82,15 +124,15 @@ export const MIX_PACKAGES = [
   mix('lime-triple', 'Lime & triple sec', 'sour', { tequila: 3, vodka: 3, gin: 1, 'white-rum': 1 },
     [cl('Lime juice', 2.5), cl('Triple sec', 2.5)], [2, 2, 0, 2, 0], 'back', { garnishes: ['lime-wheel', 'salt-rim', 'none'] }),
   mix('lemon-maraschino', 'Lemon & maraschino', 'sour', { gin: 3, 'gin-calvados': 2, 'white-rum': 2, bourbon: 1, rye: 2, brandy: 1 },
-    [cl('Lemon juice', 2), cl('Maraschino liqueur', 1.5), t('Crème de violette', 'optional bar spoon')], [2, 2, 1, 2, 0], 'spec'),
+    [cl('Lemon juice', 2), cl('Maraschino liqueur', 1.5), t('Crème de violette', 'optional bar spoon')], [2, 2, 1, 2, 0], 'spec', { altGlasses: [] }),
   mix('penicillin', 'Lemon, honey & ginger', 'sour', { scotch: 3, bourbon: 2, rye: 2, 'dark-rum': 1, gin: 1 },
     [cl('Lemon juice', 2.25), cl('Honey-ginger syrup', 2), t('Peated scotch float', '0.75 cl')], [2, 2, 0, 2, 0], 'back',
-    { glass: 'rocks', method: 'shaken', garnishes: ['lemon-twist', 'none'] }),
+    { glass: 'rocks', method: 'shaken', altGlasses: [], garnishes: ['lemon-twist', 'none'] }),
   mix('paper-plane', 'Amaro, Aperol & lemon', 'sour', { bourbon: 3, rye: 3, scotch: 1, brandy: 1 },
-    [cl('Amaro Nonino', 2.25), cl('Aperol', 2.25), cl('Lemon juice', 2.25)], [2, 2, 2, 1, 0], 'spec', { garnishes: ['lemon-twist', 'none'] }),
+    [cl('Amaro Nonino', 2.25), cl('Aperol', 2.25), cl('Lemon juice', 2.25)], [2, 2, 2, 1, 0], 'spec', { altGlasses: [], garnishes: ['lemon-twist', 'none'] }),
   mix('jungle-bird', 'Pineapple, Campari & lime', 'sour', { 'dark-rum': 3, 'white-rum': 2, 'rum-brandy': 2, tequila: 1 },
     [cl('Pineapple juice', 4.5), cl('Campari', 1.5), cl('Lime juice', 1.5), cl('Simple syrup', 1.25)], [2, 2, 2, 1, 1], 'spec',
-    { glass: 'rocks', garnishes: ['orange-slice', 'lime-wheel', 'cherry'] }),
+    { glass: 'rocks', altGlasses: [], garnishes: ['orange-slice', 'lime-wheel', 'cherry'] }),
 
   // Spirit-forward
   mix('dry-vermouth', 'Dry vermouth', 'spirit-forward', { gin: 3, vodka: 3, 'gin-calvados': 1 },
@@ -106,7 +148,7 @@ export const MIX_PACKAGES = [
   mix('amaro-bitters', 'Amaro & bitters', 'spirit-forward', { rye: 3, bourbon: 3, brandy: 2, scotch: 1, 'dark-rum': 1 },
     [cl('Amaro Averna', 2), d('Angostura bitters', 1), d('Orange bitters', 1)], [2, 0, 2, 3, 0], 'spec', { garnishes: ['cherry', 'orange-twist', 'none'] }),
   mix('chartreuse-maraschino', 'Green chartreuse, maraschino & lime', 'sour', { gin: 3, 'gin-calvados': 2, 'white-rum': 1, rye: 1, tequila: 1 },
-    [cl('Green chartreuse', 2.25), cl('Maraschino liqueur', 2.25), cl('Lime juice', 2.25)], [2, 2, 2, 3, 0], 'spec', { garnishes: ['cherry', 'none'] }),
+    [cl('Green chartreuse', 2.25), cl('Maraschino liqueur', 2.25), cl('Lime juice', 2.25)], [2, 2, 2, 3, 0], 'spec', { altGlasses: [], garnishes: ['cherry', 'none'] }),
 
   // Highballs
   mix('tonic', 'Tonic & lime / lemon', 'highball', { gin: 3, vodka: 2, tequila: 1, 'white-rum': 1, aperitivo: 1 },
@@ -140,21 +182,132 @@ export const MIX_PACKAGES = [
     [cl('Prosecco', 6), cl('Campari', 4), cl('Soda water', 2)], [1, 0, 3, 0, 3], 'well'),
   mix('elderflower-spritz', 'Prosecco & elderflower', 'spritz', { aperitivo: 3, gin: 1, vodka: 1 },
     [cl('Prosecco', 6), cl('Elderflower liqueur', 4), cl('Soda water', 2), t('Mint leaves', '3–4 leaves')], [2, 0, 0, 0, 3], 'back',
-    { garnishes: ['mint', 'lemon-twist'] }),
+    { altGlasses: [], garnishes: ['mint', 'lemon-twist'] }),
   mix('kir', 'Crème de cassis & dry white wine', 'spritz', { aperitivo: 3 },
-    [cl('Dry white wine', 9), cl('Crème de cassis', 1.5)], [2, 0, 0, 0, 2], 'back', { method: 'built', garnishes: ['lemon-twist', 'none'] }),
+    [cl('Dry white wine', 9), cl('Crème de cassis', 1.5)], [2, 0, 0, 0, 2], 'back', { method: 'built', altGlasses: [], garnishes: ['lemon-twist', 'none'] }),
   mix('champagne-lemon', 'Champagne, lemon & sugar', 'fizz', { gin: 3, brandy: 3, vodka: 1, 'white-rum': 1, 'gin-calvados': 2, 'rum-brandy': 1 },
     [cl('Lemon juice', 1.5), cl('Simple syrup', 1.5), cl('Champagne / sparkling wine', 6)], [2, 2, 0, 2, 2], 'back',
-    { glass: 'flute', method: 'shaken', garnishes: ['lemon-twist', 'cherry', 'none'] }),
+    { glass: 'flute', method: 'shaken', altGlasses: [], garnishes: ['lemon-twist', 'cherry', 'none'] }),
 
   // Rich
   mix('coffee-liqueur', 'Coffee liqueur & espresso', 'rich', { vodka: 3, 'white-rum': 1, 'dark-rum': 1, tequila: 1, bourbon: 1 },
     [cl('Coffee liqueur', 2), cl('Espresso', 3), cl('Simple syrup', 0.5)], [2, 0, 2, 2, 0], 'back', { garnishes: ['none', 'cherry'] }),
   mix('cream-coffee', 'Cream & coffee liqueur', 'rich', { vodka: 3, 'dark-rum': 2, bourbon: 1, brandy: 1, 'rum-brandy': 1 },
-    [cl('Coffee liqueur', 3), cl('Cream', 3)], [3, 0, 1, 1, 1], 'back', { glass: 'rocks', method: 'built', garnishes: ['none'], allergens: ['dairy'] }),
+    [cl('Coffee liqueur', 3), cl('Cream', 3)], [3, 0, 1, 1, 1], 'back', { glass: 'rocks', method: 'built', altGlasses: [], garnishes: ['none'] }),
   mix('cream-cacao', 'Cream & crème de cacao', 'rich', { brandy: 3, gin: 2, 'dark-rum': 2, bourbon: 1, 'rum-brandy': 2 },
-    [cl('Crème de cacao', 2.5), cl('Cream', 2.5)], [3, 0, 0, 2, 0], 'back', { garnishes: ['nutmeg', 'none'], allergens: ['dairy'] }),
+    [cl('Crème de cacao', 2.5), cl('Cream', 2.5)], [3, 0, 0, 2, 0], 'back', { altGlasses: [], garnishes: ['nutmeg', 'none'] }),
+
+  // ---- Curated twists: a classic's structure with one honest change. Never named as the classic. ----
+  mix('maple-lemon', 'Lemon & maple', 'sour', { bourbon: 3, rye: 3, scotch: 2, 'dark-rum': 2, brandy: 2, 'rum-brandy': 1, gin: 1, 'white-rum': 1 },
+    [cl('Lemon juice', 2.5), cl('Maple syrup', 1.5)], [2, 2, 0, 2, 0], 'back',
+    { kind: 'twist', type: 'Maple Sour', twistOf: 'the sour template with maple in place of simple syrup', garnishes: ['lemon-twist', 'orange-slice', 'cherry', 'none'] }),
+  mix('orgeat-lime', 'Lime & orgeat', 'sour', { 'white-rum': 3, 'dark-rum': 3, tequila: 2, brandy: 2, bourbon: 2, 'rum-brandy': 2, gin: 1 },
+    [cl('Lime juice', 2.25), cl('Orgeat', 1.75)], [2, 2, 0, 2, 0], 'back',
+    { kind: 'twist', type: 'Orgeat Sour', twistOf: 'the sour template with almond orgeat as the sweetener', garnishes: ['lime-wheel', 'mint', 'none'] }),
+  mix('maple-bitters', 'Maple & bitters', 'old-fashioned', { bourbon: 3, rye: 3, scotch: 2, 'dark-rum': 2, brandy: 2, tequila: 2, 'rum-brandy': 1 },
+    [cl('Maple syrup', 0.75), d('Angostura bitters', 2), d('Orange bitters', 1)], [1, 0, 1, 3, 0], 'back',
+    { kind: 'twist', type: 'Maple Old Fashioned', twistOf: 'the old fashioned with maple syrup in place of sugar', garnishes: ['orange-twist', 'cherry', 'none'] }),
+  mix('cynar-sweet', 'Cynar & sweet vermouth', 'negroni', { gin: 3, bourbon: 2, rye: 2, tequila: 1, 'dark-rum': 1 },
+    [cl('Cynar', 3), cl('Sweet vermouth', 3)], [2, 0, 3, 2, 0], 'back',
+    { kind: 'twist', type: 'Cynar Negroni', twistOf: 'the Negroni with Cynar in place of Campari', garnishes: ['orange-twist', 'orange-slice', 'grapefruit-twist'] }),
+  mix('tonic-grapefruit', 'Tonic & grapefruit', 'highball', { gin: 3, vodka: 2, tequila: 2, 'white-rum': 1, aperitivo: 1 },
+    [cl('Tonic water', 9), cl('Grapefruit juice', 3), cl('Lime juice', 0.5)], [1, 2, 1, 0, 3], 'well',
+    { kind: 'twist', type: 'Grapefruit Tonic', twistOf: 'the gin & tonic with grapefruit juice added', garnishes: ['grapefruit-twist', 'lime-wheel', 'mint'] }),
+  mix('apple-ginger', 'Apple, ginger beer & lemon', 'highball', { bourbon: 3, 'gin-calvados': 3, brandy: 3, rye: 2, 'dark-rum': 2, vodka: 1, gin: 1 },
+    [cl('Apple juice', 6), cl('Ginger beer', 6), cl('Lemon juice', 1)], [2, 1, 0, 1, 3], 'back',
+    { kind: 'twist', type: 'Apple Mule', twistOf: 'a mule with apple juice in the mix', garnishes: ['lemon-twist', 'orange-slice', 'mint'] }),
+  mix('cynar-spritz', 'Prosecco & Cynar', 'spritz', { aperitivo: 3 },
+    [cl('Prosecco', 6), cl('Cynar', 4), cl('Soda water', 2)], [1, 0, 3, 0, 3], 'back',
+    { kind: 'twist', twistOf: 'the Aperol Spritz formula with Cynar', garnishes: ['orange-slice', 'lemon-twist'] }),
+  mix('bianco-bitters', 'Bianco vermouth & orange bitters', 'spirit-forward', { gin: 3, 'white-rum': 2, tequila: 2, 'gin-calvados': 2, vodka: 1, brandy: 1, bourbon: 1 },
+    [cl('Bianco vermouth', 2.5), d('Orange bitters', 2)], [1, 0, 1, 3, 0], 'back',
+    { kind: 'twist', twistOf: 'a stirred vermouth drink, bianco instead of dry or sweet', garnishes: ['lemon-twist', 'orange-twist', 'olive', 'none'] }),
+  mix('fino-bitters', 'Fino sherry, dry vermouth & bitters', 'spirit-forward', { gin: 3, 'gin-calvados': 2, vodka: 1, tequila: 1, 'white-rum': 1 },
+    [cl('Fino sherry', 1.5), cl('Dry vermouth', 1), d('Orange bitters', 1)], [0, 0, 1, 3, 0], 'spec',
+    { kind: 'twist', twistOf: 'a dry Martini with fino sherry added', garnishes: ['lemon-twist', 'olive', 'none'] }),
+  mix('flip', 'Whole egg & sugar flip', 'rich', { brandy: 3, 'dark-rum': 3, bourbon: 2, rye: 2, 'rum-brandy': 2, scotch: 1, gin: 1 },
+    [t('Whole egg', '1 whole egg'), cl('Simple syrup', 1.5)], [2, 0, 0, 2, 0], 'back',
+    { kind: 'twist', type: 'Flip', method: 'dry-shake', altGlasses: [], twistOf: 'the old flip template: spirit, whole egg, sugar, grated nutmeg', garnishes: ['nutmeg', 'none'] }),
+
+  // ---- Curated experiments: credible, proportioned, but no classic behind them. Order by spec. ----
+  mix('pineapple-chili', 'Pineapple, lime & chili agave', 'sour', { tequila: 3, 'white-rum': 2, vodka: 1, gin: 1, 'dark-rum': 1, 'rum-brandy': 1 },
+    [cl('Pineapple juice', 3), cl('Lime juice', 2), cl('Chili-agave syrup', 1.5)], [2, 2, 0, 2, 0], 'spec',
+    { kind: 'experimental', type: 'Pineapple-Chili Sour', garnishes: ['salt-rim', 'lime-wheel', 'none'] }),
+  mix('cucumber-basil', 'Cucumber, basil & lime', 'sour', { gin: 3, vodka: 2, tequila: 2, 'white-rum': 1 },
+    [t('Cucumber slices', '3 slices, muddled'), t('Basil leaves', '4 leaves'), cl('Lime juice', 2.25), cl('Simple syrup', 1.5)], [1, 2, 0, 2, 0], 'back',
+    { kind: 'experimental', type: 'Cucumber-Basil Sour', garnishes: ['mint', 'lime-wheel', 'none'] }),
+  mix('earl-grey-lemon', 'Lemon & Earl Grey syrup', 'sour', { gin: 3, bourbon: 2, brandy: 2, 'gin-calvados': 2, 'dark-rum': 1, rye: 1, vodka: 1 },
+    [cl('Lemon juice', 2.25), cl('Earl Grey syrup', 1.75)], [2, 2, 0, 2, 0], 'back',
+    { kind: 'experimental', type: 'Earl Grey Sour', garnishes: ['lemon-twist', 'orange-twist', 'none'] }),
+  mix('passion-vanilla', 'Passion fruit, lime & vanilla', 'sour', { 'white-rum': 3, 'dark-rum': 2, tequila: 2, vodka: 2, 'rum-brandy': 1, gin: 1 },
+    [cl('Passion fruit purée', 3), cl('Lime juice', 2), cl('Vanilla syrup', 1.25)], [2, 2, 0, 2, 0], 'spec',
+    { kind: 'experimental', type: 'Passion Sour', garnishes: ['lime-wheel', 'mint', 'none'] }),
+  mix('pear-honey', 'Pear, lemon & honey', 'sour', { gin: 3, brandy: 3, 'gin-calvados': 3, bourbon: 2, vodka: 1, 'white-rum': 1 },
+    [cl('Pear juice', 3), cl('Lemon juice', 1.5), cl('Honey syrup', 1.5)], [2, 2, 0, 2, 0], 'back',
+    { kind: 'experimental', type: 'Pear-Honey Sour', garnishes: ['lemon-twist', 'none'] }),
+  mix('espresso-tonic', 'Espresso & tonic', 'highball', { vodka: 2, 'dark-rum': 3, bourbon: 2, brandy: 1, 'white-rum': 1, tequila: 1 },
+    [cl('Espresso', 3), cl('Tonic water', 9)], [1, 0, 2, 1, 3], 'spec',
+    { kind: 'experimental', type: 'Espresso Tonic', garnishes: ['orange-twist', 'lemon-twist', 'none'] }),
+  mix('amaro-cola', 'Amaro, cola & lemon', 'highball', { bourbon: 3, 'dark-rum': 3, rye: 2, brandy: 2, scotch: 1 },
+    [cl('Amaro Averna', 2), cl('Cola', 10), cl('Lemon juice', 0.5)], [2, 1, 2, 1, 3], 'spec',
+    { kind: 'experimental', type: 'Amaro & Cola', garnishes: ['orange-slice', 'lemon-twist', 'cherry'] }),
+  mix('grapefruit-campari', 'Grapefruit, Campari & soda', 'highball', { gin: 3, tequila: 3, vodka: 1, 'white-rum': 1 },
+    [cl('Grapefruit juice', 5), cl('Campari', 1.5), cl('Lime juice', 0.5), cl('Soda water', 6)], [1, 2, 3, 1, 3], 'spec',
+    { kind: 'experimental', type: 'Bitter Grapefruit Highball', garnishes: ['grapefruit-twist', 'lime-wheel', 'orange-slice'] }),
+  mix('shrub-soda', 'Berry shrub & soda', 'highball', { gin: 3, bourbon: 2, vodka: 2, 'white-rum': 2, rye: 1, brandy: 1, tequila: 1 },
+    [cl('Berry shrub (berries, sugar, cider vinegar)', 3), cl('Soda water', 9)], [2, 2, 0, 1, 3], 'back',
+    { kind: 'experimental', type: 'Shrub Highball', garnishes: ['mint', 'lemon-twist', 'lime-wheel'] }),
+  mix('iced-tea', 'Black tea, lemon & honey', 'highball', { bourbon: 3, 'dark-rum': 2, gin: 2, brandy: 2, vodka: 1, scotch: 1, 'white-rum': 1 },
+    [cl('Cold black tea', 9), cl('Lemon juice', 1.5), cl('Honey syrup', 1.25)], [2, 1, 1, 1, 3], 'back',
+    { kind: 'experimental', type: 'Iced Tea Highball', garnishes: ['lemon-twist', 'mint', 'orange-slice'] }),
+  mix('cacao-bitters', 'Crème de cacao & bitters', 'old-fashioned', { 'dark-rum': 3, bourbon: 3, brandy: 3, rye: 2, tequila: 2, 'rum-brandy': 2, scotch: 1 },
+    [cl('Crème de cacao', 0.75), d('Angostura bitters', 1), d('Orange bitters', 2)], [2, 0, 1, 3, 0], 'spec',
+    { kind: 'experimental', type: 'Cacao Old Fashioned', garnishes: ['orange-twist', 'cherry', 'none'] }),
+  mix('chartreuse-vermouth', 'Green chartreuse & sweet vermouth', 'spirit-forward', { brandy: 3, 'gin-calvados': 3, gin: 3, rye: 2, bourbon: 2, 'dark-rum': 1, tequila: 1 },
+    [cl('Green chartreuse', 1.5), cl('Sweet vermouth', 2), d('Orange bitters', 1)], [2, 0, 1, 3, 0], 'spec',
+    { kind: 'experimental', garnishes: ['orange-twist', 'cherry', 'none'] }),
+  mix('amaro-espresso', 'Amaro, espresso & maple', 'rich', { bourbon: 2, 'dark-rum': 3, brandy: 2, vodka: 2, rye: 1 },
+    [cl('Amaro Averna', 2.5), cl('Espresso', 3), cl('Maple syrup', 1)], [2, 0, 3, 2, 0], 'spec',
+    { kind: 'experimental', altGlasses: [], garnishes: ['none', 'cherry'] }),
+  mix('bianco-spritz', 'Prosecco, bianco vermouth & soda', 'spritz', { aperitivo: 3, gin: 2, vodka: 1 },
+    [cl('Prosecco', 6), cl('Bianco vermouth', 4), cl('Soda water', 2)], [2, 0, 1, 0, 3], 'back',
+    { kind: 'experimental', type: 'Bianco Spritz', garnishes: ['lemon-twist', 'olive', 'orange-slice'] }),
 ];
+
+// ---- Method / service variants of a mix ----
+// A variant is a different way to make the same mix (different technique or length), not a different glass or garnish.
+// Each is limited to mixes where it is a real bar practice. `factor` is its sampling weight against the standard version.
+// Carbonated ingredients are never shaken or rolled: variants that shake or roll top them afterwards.
+export const VARIANTS = [
+  { id: 'built', label: 'built in the glass', method: 'built', families: ['old-fashioned', 'negroni'], glasses: ['rocks'], factor: 0.35 },
+  { id: 'rolled', label: 'rolled', method: 'thrown', glasses: ['highball'], factor: 0.45,
+    mixes: ['tomato-spice', 'cranberry-lime', 'iced-tea', 'apple-ginger', 'grapefruit-soda', 'grapefruit-campari', 'shrub-soda'] },
+  { id: 'short', label: 'short', method: 'built', glasses: ['rocks'], factor: 0.35, scaleFizz: 0.5, adj: { long: -2 },
+    mixes: ['tonic', 'ginger-beer', 'cola-lime', 'soda-lemon', 'tonic-grapefruit', 'apple-ginger', 'amaro-cola'] },
+  { id: 'long', label: 'long, topped with soda', method: 'shaken', glasses: ['highball'], factor: 0.4, add: [cl('Soda water', 6)], adj: { long: 3 },
+    mixes: ['maple-lemon', 'orgeat-lime', 'earl-grey-lemon', 'passion-vanilla', 'pear-honey', 'pineapple-chili', 'cucumber-basil'] },
+  { id: 'egg', label: 'with egg white', method: 'dry-shake', glasses: ['coupe'], factor: 0.4, add: [t('Egg white', '1 egg white')],
+    garnishes: ['none', 'lemon-twist'], mixes: ['maple-lemon', 'orgeat-lime', 'earl-grey-lemon', 'passion-vanilla', 'pear-honey'] },
+  // Curated gap fillers: explicit variants that carry their own kind/type/blurb, so the engine needs no per-mix branches.
+  // `spirits` limits the bases the variant is credible for; ingredients (and so exclusions) are still computed from the mix.
+  { id: 'pineapple-campari-long', label: 'built tall with soda', method: 'built', glasses: ['highball'], factor: 0.3,
+    mixes: ['jungle-bird'], spirits: ['dark-rum', 'white-rum', 'tequila'], add: [cl('Chilled soda water', 6)], adj: { long: 2, sweet: -1 },
+    kind: 'experimental', type: 'Pineapple-Campari Long Drink',
+    blurb: 'A lighter, tall riff on the pineapple-Campari sour, not the Jungle Bird. Build over ice: stir the spirit, pineapple, lime, Campari and syrup in the glass, then top with cold soda and stir gently once. Do not shake.' },
+  { id: 'campari-vermouth-long', label: 'built tall with soda', method: 'built', glasses: ['highball'], factor: 0.3,
+    mixes: ['campari-sweet'], spirits: ['gin', 'bourbon', 'rye'], add: [cl('Chilled soda water', 6)], adj: { long: 2 },
+    kind: 'twist', type: 'Long Campari-Vermouth Highball',
+    blurb: 'A lengthened Negroni-style drink, not the classic. Build over ice: stir the spirit, Campari and sweet vermouth in the glass, then top with cold soda and stir gently once. Do not shake.' },
+  { id: 'long-egg', label: 'long, with egg white', method: 'dry-shake', glasses: ['highball'], factor: 0.25,
+    add: [t('Egg white', '1 egg white'), cl('Soda water', 6)], adj: { long: 3 }, garnishes: ['none', 'lemon-twist'],
+    mixes: ['maple-lemon', 'earl-grey-lemon', 'pear-honey'] },
+];
+
+// Classics that are also correctly served in a second glass (every other classic keeps its one canonical glass).
+export const CLASSIC_ALT_GLASSES = {
+  'bourbon|lemon-syrup': ['rocks'], 'rye|lemon-syrup': ['rocks'], 'tequila|lime-triple': ['rocks'], 'tequila|lime-agave': ['rocks'],
+};
+
 
 // Exact (spirit, mix) pairs → classic names. glassOverride swaps the glass for the classic.
 const c = (name, spirit, mix, note, glassOverride) =>

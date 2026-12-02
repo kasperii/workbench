@@ -1,5 +1,5 @@
 import { SPIRITS, GLASSES, METHODS, GARNISHES, MIX_PACKAGES } from './data.js';
-import { pull, pullUnfiltered } from './engine.js';
+import { pull } from './engine.js';
 
 const $ = (s) => document.querySelector(s);
 const card = $('.card');
@@ -45,7 +45,39 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const SETTLE = { spirit: 260, mix: 340, method: 440, glass: 500, garnish: 620 };
 const WILD = { spirit: 900, mix: 1000, method: 1100, glass: 1200, garnish: 1300 };
 const hasHolds = () => Object.keys(state.holds).length > 0;
-const options = () => ({ riffBias: 0.5, holds: { ...state.holds } });
+const allHeld = () => REELS.every(({ k }) => state.holds[k]);
+
+// ---- Preferences (kept in memory; the panel only hides, so closing never loses settings) ----
+const DEFAULT_BIAS = 0.5;
+const prefs = { bias: DEFAULT_BIAS, nudges: [], spirits: [], allergens: [] };
+const prefCount = () => (prefs.bias !== DEFAULT_BIAS ? 1 : 0) + prefs.nudges.length + prefs.spirits.length + prefs.allergens.length;
+const checked = (g) => [...document.querySelectorAll(`[data-group="${g}"] input:checked`)].map((i) => i.value);
+function readPrefs() {
+  prefs.bias = Number(document.querySelector('input[name="bias"]:checked')?.value ?? DEFAULT_BIAS);
+  prefs.nudges = checked('nudges'); prefs.spirits = checked('spirits'); prefs.allergens = checked('allergens');
+  paintPrefs();
+}
+function paintPrefs() {
+  const n = prefCount(), cue = $('#prefs-cue');
+  cue.hidden = !n;
+  $('#prefs-toggle').setAttribute('aria-label', n ? `Preferences, ${n} changed from default` : 'Preferences');
+  $('#prefs-reset').hidden = !n;
+}
+function resetPrefs() {
+  document.querySelectorAll('#prefs input[type="checkbox"]').forEach((i) => { i.checked = false; });
+  document.querySelector(`input[name="bias"][value="${DEFAULT_BIAS}"]`).checked = true;
+  readPrefs();
+  status('Preferences reset. Applies on the next spin.');
+}
+function setPanel(open) {
+  $('#prefs').hidden = !open;
+  $('#prefs-toggle').setAttribute('aria-expanded', open);
+}
+const status = (t) => { $('#status').textContent = t || ''; };
+const options = (adventurous) => ({
+  riffBias: prefs.bias, holds: { ...state.holds }, excludeSpirits: [...prefs.spirits], excludeAllergens: [...prefs.allergens],
+  nudges: Object.fromEntries(prefs.nudges.map((n) => [n, true])), adventurous, previous: state.current || undefined,
+});
 
 // ---- Reels ----
 function buildReels() {
@@ -59,7 +91,7 @@ function buildReels() {
     if (!b || state.busy || !state.current) return;
     const k = b.dataset.k;
     if (state.holds[k]) delete state.holds[k]; else state.holds[k] = state.current.reels[k].id;
-    paintAll();
+    status(''); paintAll();
   });
   $('#clear-holds').addEventListener('click', clearHolds);
 }
@@ -77,10 +109,11 @@ function paint(k, entry) {
 // Repaint everything from state: values, held marks, and the Clear holds link.
 function paintAll() {
   for (const { k } of REELS) {
-    const el = $(`.reel[data-k="${k}"]`), held = !!state.holds[k];
+    const el = $(`.reel[data-k="${k}"]`), held = !!state.holds[k];   // held marks stay visible while reels move (activation is disabled via busy)
     paint(k, state.current?.reels[k]);
     el.classList.toggle('held', held);
-    el.setAttribute('aria-pressed', held);
+    el.setAttribute('aria-pressed', !!state.holds[k]);
+    el.setAttribute('aria-disabled', state.busy);
     el.querySelector('.tag').innerHTML = held ? '<span class="dot"></span>held' : '';
   }
   $('#clear-holds').hidden = !hasHolds();
@@ -88,30 +121,38 @@ function paintAll() {
 
 function clearHolds() {
   state.holds = {};
+  status('');
   if (state.dead) doPull(false); else paintAll();
 }
 
 // ---- Result ----
-const KIND = { classic: 'Classic', riff: 'Riff', unfiltered: 'Unfiltered' };
+const KIND = { classic: 'Classic', twist: 'Twist', experimental: 'Experimental' };
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const anyFilters = () => prefCount() > 0;
 function renderResult(r) {
   const el = $('#result');
   state.dead = !!r.empty;
   if (r.empty) {
     el.innerHTML = `<div class="dead"><p class="kind">Nothing to pour</p><p>${esc(r.reason)}</p>
-      <button type="button" class="link" id="clear">Clear holds</button></div>`;
-    $('#clear').addEventListener('click', clearHolds);
+      <p class="hint">Nothing has been changed. Adjust your preferences or release a hold, then spin again.</p>
+      <button type="button" class="link" id="open-prefs">Open Preferences</button>
+      ${anyFilters() ? '<button type="button" class="link" id="clear-prefs">Clear filters</button>' : ''}
+      ${hasHolds() ? '<button type="button" class="link" id="clear">Clear holds</button>' : ''}</div>`;
+    $('#open-prefs').addEventListener('click', () => { setPanel(true); $('#prefs-toggle').focus(); });
+    $('#clear-prefs')?.addEventListener('click', () => { resetPrefs(); $('#pull').focus(); });
+    $('#clear')?.addEventListener('click', () => { clearHolds(); });
     return;
   }
-  const unf = r.matchKind === 'unfiltered';
+  const flavor = (r.flavorProfile || []).map(cap);
+  const line = [KIND[r.matchKind] || cap(String(r.matchKind || '')), ...flavor].join(' · ');
   el.innerHTML = `
-    <p class="kind">${esc(KIND[r.matchKind] || r.matchKind)}</p>
     <h2 class="title">${esc(r.title)}</h2>
+    <p class="kind" id="drink-class">${esc(line)}</p>
     <p class="sub">${esc(r.subtitle)}</p>
-    ${unf ? `<p class="warn">${esc(r.note)}</p>` : ''}
     <table class="spec"><tbody>${r.specs.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.amount)}</td></tr>`).join('')}</tbody></table>
     <p class="garnish"><b>Garnish</b> &nbsp;${esc(r.reels.garnish.label)}</p>
-    ${!unf && r.note ? `<p class="note">${esc(r.note)}</p>` : ''}`;
+    ${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}`;
 }
 
 // ---- Pull + animation ----
@@ -119,12 +160,12 @@ const timers = [];
 const clearTimers = () => timers.splice(0).forEach(clearTimeout);
 const randomEntry = (k) => { const l = LISTS[k]; const { id, label } = l[Math.floor(Math.random() * l.length)]; return { id, label }; };
 
-function spin(result, times, ignoreHolds, done) {
+function spin(result, times, done) {
   clearTimers();
   const finish = () => { clearTimers(); state.busy = false; card.classList.remove('spinning'); document.querySelectorAll('.reel').forEach((e) => e.classList.remove('ticking')); done(); };
-  if (reduced.matches) return finish();
-  state.busy = true; card.classList.add('spinning');
-  const free = REELS.map(({ k }) => k).filter((k) => ignoreHolds || !state.holds[k]);
+  const free = REELS.map(({ k }) => k).filter((k) => !state.holds[k]);
+  if (reduced.matches || !free.length) return finish();
+  state.busy = true; card.classList.add('spinning'); paintAll();
   const settled = new Set();
   const tick = () => {
     for (const k of free) if (!settled.has(k)) { paint(k, randomEntry(k)); $(`.reel[data-k="${k}"]`).classList.add('ticking'); }
@@ -141,16 +182,34 @@ function spin(result, times, ignoreHolds, done) {
   timers.push(setTimeout(finish, Math.max(...free.map((k) => times[k])) + 60));
 }
 
-// Ordinary pull: compatible drink, respects holds. Lucky: independent random values, ignores holds and every rule.
-function doPull(lucky) {
+// Both spins respect holds and every filter. Adventurous leans exploratory but is never unrestricted.
+function doPull(adventurous, shake = false) {
+  const held = state.current && allHeld();
+  if (!held) status('');
   clearTimers(); state.busy = false; card.classList.remove('spinning');
-  if (lucky) { state.holds = {}; document.querySelectorAll('.reel.held').forEach((e) => e.classList.remove('held')); }
-  const r = lucky ? pullUnfiltered({}) : pull(options());
-  if (r.empty) { renderResult(r); paintAll(); return; }
+  const r = pull(options(adventurous));   // always evaluate hard filters, even when everything is held
+  if (r.empty) { renderResult(r); paintAll(); status('No drink matches. Open Preferences or clear holds.'); return; }
+  if (held) { state.current = r; renderResult(r); paintAll(); status('All five parts are held. Release one to spin the reels.'); return; }
   state.current = r;
-  spin(r, lucky ? WILD : SETTLE, lucky, () => { renderResult(r); paintAll(); });
+  if (shake) shakeLogo();
+  spin(r, adventurous ? WILD : SETTLE, () => { renderResult(r); paintAll(); });
 }
 
-$('#pull').addEventListener('click', () => doPull(false));
+// Decorative masthead logo: a short four-pose shake, only for a user-initiated ordinary Pull.
+function shakeLogo() {
+  const el = $('#logo');
+  if (!el) return;
+  el.classList.remove('shake');
+  if (reduced.matches) return;
+  void el.offsetWidth;   // restart the animation if it is already running
+  el.classList.add('shake');
+}
+$('#logo').addEventListener('animationend', (e) => e.currentTarget.classList.remove('shake'));
+
+$('#pull').addEventListener('click', () => doPull(false, true));
 $('#lucky').addEventListener('click', () => doPull(true));
-buildReels(); paintAll(); doPull(false); preloadArt();
+$('#prefs-toggle').addEventListener('click', () => setPanel($('#prefs').hidden));
+$('#prefs').addEventListener('change', () => { readPrefs(); status('Applies on the next spin.'); });
+$('#prefs-reset').addEventListener('click', () => { resetPrefs(); $('#prefs-toggle').focus(); });
+$('#prefs').addEventListener('keydown', (e) => { if (e.key === 'Escape') { setPanel(false); $('#prefs-toggle').focus(); } });
+buildReels(); paintPrefs(); paintAll(); doPull(false); preloadArt();
