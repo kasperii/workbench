@@ -16,41 +16,26 @@
   <header class="masthead">
     <h1>Grogbot</h1>
     <div class="rule-double" aria-hidden="true"></div>
-    <p class="count"><span id="count">&nbsp;</span> in the book</p>
   </header>
 
-  <section class="stage" aria-label="Illustration">
-    <figure id="bottle" class="holder" aria-hidden="true"></figure>
-    <figure id="glass" class="holder" aria-hidden="true"></figure>
-  </section>
+  <section class="reels" id="reels" role="group" aria-label="Your drink" aria-describedby="hold-help"></section>
+  <p class="hint" id="hold-help">Tap any part of the drink to hold it for the next Pull. Tap again to let it go.</p>
+  <button type="button" class="link" id="clear-holds" hidden>Clear holds</button>
 
-  <section class="reels" id="reels" aria-label="Reels. Tap a reel to hold it."></section>
-
-  <button id="pull" class="pull" type="button">
-    <span>Pull</span>
-    <i class="hairline" id="hairline" aria-hidden="true"></i>
-  </button>
+  <div class="actions">
+    <button id="pull" class="pull" type="button">Pull</button>
+    <button id="lucky" class="lucky" type="button" aria-label="Lucky spin — fully random" title="Lucky spin — fully random">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M12 11 C9 5 3.5 6 5.5 10 C6.5 11.5 9.5 11.5 12 11 Z"/>
+        <path d="M12 11 C15 5 20.5 6 18.5 10 C17.5 11.5 14.5 11.5 12 11 Z"/>
+        <path d="M12 12 C9 18 3.5 17 5.5 13.5 C6.5 12 9.5 12 12 12 Z"/>
+        <path d="M12 12 C15 18 20.5 17 18.5 13.5 C17.5 12 14.5 12 12 12 Z"/>
+        <path d="M12 12 C12.5 16 13.5 19 16 21.5"/>
+      </svg>
+    </button>
+  </div>
 
   <section class="result" id="result" aria-live="polite"></section>
-
-  <details class="prefs" id="prefs">
-    <summary>Notes to the bar</summary>
-    <div class="prefs-body">
-      <fieldset>
-        <legend>Style</legend>
-        <div class="seg" id="style"></div>
-      </fieldset>
-      <fieldset>
-        <legend>Lean toward</legend>
-        <div class="chips" id="nudges"></div>
-      </fieldset>
-      <fieldset>
-        <legend>Leave out</legend>
-        <div class="chips" id="excludes"></div>
-      </fieldset>
-      <button type="button" class="link" id="reset" hidden>Reset holds &amp; notes</button>
-    </div>
-  </details>
 
   <footer>House list · Unlisted draft</footer>
 </main>

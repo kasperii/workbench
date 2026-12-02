@@ -160,6 +160,9 @@ export const MIX_PACKAGES = [
 const c = (name, spirit, mix, note, glassOverride) =>
   ({ name, spirit, mix, ...(note ? { note } : {}), ...(glassOverride ? { glassOverride } : {}) });
 
+// Classics whose stored spec differs from the real recipe: kept as "close to", never named as the exact classic.
+const ca = (name, spirit, mix, why) => ({ name, spirit, mix, approx: why });
+
 export const CLASSICS = [
   c('Whiskey Sour', 'bourbon', 'lemon-syrup'), c('Whiskey Sour', 'rye', 'lemon-syrup', 'Rye version'),
   c('Gin Sour', 'gin', 'lemon-syrup'), c('Brandy Sour', 'brandy', 'lemon-syrup'),
@@ -176,7 +179,7 @@ export const CLASSICS = [
   c('Lemon Drop', 'vodka', 'lemon-triple', 'Sugar rim optional'),
   c('Margarita', 'tequila', 'lime-triple', 'Salt rim', undefined),
   c('Kamikaze', 'vodka', 'lime-triple'),
-  c('Aviation', 'gin', 'lemon-maraschino'), c('Casino', 'gin', 'lemon-maraschino', 'Old Tom gin traditionally'),
+  c('Aviation', 'gin', 'lemon-maraschino'), ca('Casino', 'gin', 'lemon-maraschino', 'the classic uses Old Tom gin'),
   c('Penicillin', 'scotch', 'penicillin'),
   c('Paper Plane', 'bourbon', 'paper-plane'),
   c('Jungle Bird', 'dark-rum', 'jungle-bird'),
@@ -187,18 +190,18 @@ export const CLASSICS = [
   c('Old Fashioned', 'bourbon', 'sugar-bitters'), c('Rye Old Fashioned', 'rye', 'sugar-bitters'),
   c('Rum Old Fashioned', 'dark-rum', 'sugar-bitters'), c('Scotch Old Fashioned', 'scotch', 'sugar-bitters'),
   c('Negroni', 'gin', 'campari-sweet'), c('Boulevardier', 'bourbon', 'campari-sweet'),
-  c('Rye Boulevardier', 'rye', 'campari-sweet'), c('Americano', 'aperitivo', 'campari-sweet', 'Topped with soda', 'highball'),
-  c('White Negroni-style', 'gin', 'campari-dry', 'Dry vermouth in place of sweet'),
+  c('Rye Boulevardier', 'rye', 'campari-sweet'), ca('Americano', 'aperitivo', 'campari-sweet', 'the classic is topped with soda'),
+  ca('White Negroni', 'gin', 'campari-dry', 'the real one uses Suze, not Campari'),
   c('Black Manhattan', 'rye', 'amaro-bitters'),
   c('Last Word', 'gin', 'chartreuse-maraschino'),
   c('Gin & Tonic', 'gin', 'tonic'), c('Vodka Tonic', 'vodka', 'tonic'),
   c('Moscow Mule', 'vodka', 'ginger-beer'), c('Dark & Stormy', 'dark-rum', 'ginger-beer'),
-  c("Horse's Neck", 'brandy', 'ginger-beer', 'Long lemon peel; Kentucky bourbon version too'),
+  ca("Horse's Neck", 'brandy', 'ginger-beer', 'the classic is built with ginger ale and a long lemon peel'),
   c('Paloma', 'tequila', 'grapefruit-soda'),
-  c('Gin Rickey', 'gin', 'soda-lemon', 'Usually lime'), c('Highball', 'scotch', 'soda-lemon'),
+  ca('Gin Rickey', 'gin', 'soda-lemon', 'the classic uses lime, not lemon'), c('Highball', 'scotch', 'soda-lemon'),
   c('Cuba Libre', 'white-rum', 'cola-lime'), c('Whiskey & Coke', 'bourbon', 'cola-lime'),
   c('Cape Codder', 'vodka', 'cranberry-lime'),
-  c('Cosmopolitan', 'vodka', 'cranberry-lime', 'Add 1.5 cl triple sec, shaken', 'coupe'),
+  ca('Cosmopolitan', 'vodka', 'cranberry-lime', 'the classic adds triple sec and is shaken'),
   c('Bloody Mary', 'vodka', 'tomato-spice'), c('Bloody Maria', 'tequila', 'tomato-spice'),
   c('Tom Collins', 'gin', 'lemon-sugar-soda'), c('Whiskey Collins', 'bourbon', 'lemon-sugar-soda'),
   c('Mojito', 'white-rum', 'mint-lime-soda'),

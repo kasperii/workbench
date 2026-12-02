@@ -9,9 +9,11 @@ const ref = ({ id, label }) => ({ id, label });
 const errors = [], shadowedClassics = [], invalidClassics = [];
 const exact = new Map();   // "spirit|mix" -> first-listed classic
 const byMix = {};          // mix id -> classics on that mix (canonical order)
+const close = new Map();   // "spirit|mix" -> classic whose real recipe differs from our spec (never named as exact)
 for (const c of CLASSICS) {
   const key = `${c.spirit}|${c.mix}`;
   if (!(M[c.mix]?.spirits[c.spirit] > 0)) invalidClassics.push(c.name);
+  else if (c.approx) close.set(key, c);
   else if (exact.has(key)) shadowedClassics.push(`${c.name} (same combo as ${exact.get(key).name})`);
   else { exact.set(key, c); (byMix[c.mix] ??= []).push(c); }
 }
@@ -19,7 +21,7 @@ for (const c of CLASSICS) {
 const POOL = SPIRITS.flatMap((spirit) => MIX_PACKAGES.filter((m) => m.spirits[spirit.id] > 0).map((mix) => {
   const fam = FAMILIES[mix.family], classic = exact.get(`${spirit.id}|${mix.id}`);
   const c = {
-    spirit, mix, fam, classic, affinity: mix.spirits[spirit.id],
+    spirit, mix, fam, classic, closeTo: close.get(`${spirit.id}|${mix.id}`), affinity: mix.spirits[spirit.id],
     kind: classic ? 'classic' : byMix[mix.id] ? 'riff' : 'house',
     method: mix.method || fam?.method,
     glass: classic?.glassOverride || mix.glass || fam?.glass,
@@ -32,6 +34,30 @@ const POOL = SPIRITS.flatMap((spirit) => MIX_PACKAGES.filter((m) => m.spirits[sp
   return c;
 }));
 errors.push(...invalidClassics.map((n) => `classic ${n}: no valid (spirit, mix)`));
+
+// ---- Transparent names for non-classics ----
+// "<base> <type>" only where the mix is a truthful example of that type; otherwise "<base> with <mix>".
+// A type name is dropped if it would collide with another drink's name (classic or not).
+const TYPE_BY_MIX = {
+  'lemon-syrup': 'Sour', 'lemon-egg': 'Egg-White Sour', 'lime-syrup': 'Lime Sour', 'lime-agave': 'Lime-Agave Sour', 'lemon-honey': 'Honey Sour',
+  tonic: 'Highball', 'ginger-beer': 'Highball', 'soda-lemon': 'Highball', 'cola-lime': 'Highball', 'grapefruit-soda': 'Highball', 'cranberry-lime': 'Highball',
+  'lemon-sugar-soda': 'Fizz', 'mint-lime-soda': 'Fizz', 'sugar-bitters': 'Old Fashioned', 'elderflower-spritz': 'Spritz',
+};
+const BASE_NAME = { 'dark-rum': 'Dark rum', 'white-rum': 'White rum', brandy: 'Brandy', aperitivo: 'Aperitivo' };
+const baseName = (s) => BASE_NAME[s.id] || s.label;
+const PROPER = /^(Campari|Aperol|Angostura|Prosecco|Champagne|Amaro|Chartreuse)\b/;
+const lc1 = (s) => (/^.[a-z]/.test(s) && !PROPER.test(s) ? s[0].toLowerCase() + s.slice(1) : s);   // keeps "Aperol", "Campari"
+const withName = (c) => `${baseName(c.spirit)} with ${lc1(c.mix.label)}`;
+{
+  const count = {};
+  const bump = (n) => { count[n.toLowerCase()] = (count[n.toLowerCase()] || 0) + 1; };
+  CLASSICS.forEach((k) => bump(k.name));
+  for (const c of POOL) if (!c.classic) { const t = TYPE_BY_MIX[c.mix.id]; c.typeName = t && `${baseName(c.spirit)} ${t}`; if (c.typeName) bump(c.typeName); }
+  for (const c of POOL) {
+    c.title = c.classic ? c.classic.name : c.typeName && count[c.typeName.toLowerCase()] === 1 ? c.typeName : withName(c);
+    if (!c.classic && c.title === withName(c)) c.typeName = undefined;
+  }
+}
 
 export function getStats() {
   const n = (k) => POOL.filter((c) => c.kind === k).length;
@@ -161,17 +187,18 @@ function build(c, o, rng, availableCount) {
   if (c.kind === 'classic') {
     title = classic.name; note = classic.note || '';
     orderLine = `Ask for ${art(classic.name)}${w}`;
-  } else if (c.kind === 'riff') {
-    const ex = new Set((o.excludeSpirits || []).flatMap((g) => GROUPS[g] || [g]));
-    const canon = [...byMix[mix.id]].sort((a, b) =>
-      (ex.has(a.spirit) - ex.has(b.spirit)) || (mix.spirits[b.spirit] - mix.spirits[a.spirit]))[0];
-    title = `${canon.name}, with ${say(spirit)}`;
-    note = `${canon.name} is classically made with ${say(S[canon.spirit])}; this swaps in ${say(spirit)}.`;
-    orderLine = `Ask for ${art(canon.name)}, made with ${say(spirit)}${w}.`;
   } else {
-    title = `${spirit.label}, ${mix.label.toLowerCase()}`;
-    note = 'No classic name for this one: order it by spec.';
-    orderLine = `Ask for ${say(spirit)} with ${mix.label.toLowerCase()}, ${method.label.toLowerCase()}, in a ${glassWord(c.glass)}${w}.`;
+    // Riffs and house drinks are never given a classic's name; the title is the transparent template.
+    title = c.title;
+    orderLine = `Ask for ${say(spirit)} with ${lc1(mix.label)}, ${method.label.toLowerCase()}, in a ${glassWord(c.glass)}${w}.`;
+    if (c.closeTo) note = `Close to the ${c.closeTo.name}, but not the real thing: ${c.closeTo.approx}.`;
+    else if (c.kind === 'riff') {
+      const ex = new Set((o.excludeSpirits || []).flatMap((g) => GROUPS[g] || [g]));
+      const canon = [...byMix[mix.id]].sort((a, b) =>
+        (ex.has(a.spirit) - ex.has(b.spirit)) || (mix.spirits[b.spirit] - mix.spirits[a.spirit]))[0];
+      note = `Same mix as the ${canon.name}, which is classically made with ${say(S[canon.spirit])}. This is a riff, not that drink.`;
+    } else note = 'No classic for this one: order it by spec.';
+    matchKind = 'riff';
   }
   return {
     empty: false, availableCount, matchKind, title, subtitle,
@@ -201,12 +228,12 @@ export function pullUnfiltered(holds = {}, rng = Math.random) {
   const { spirit, mix } = r;
   return {
     empty: false, availableCount, matchKind: 'unfiltered',
-    title: `${spirit.label} / ${mix.label}`,
+    title: withName({ spirit, mix }),   // never a classic name, even on a coincidental match
     subtitle: `${r.method.label} · ${r.glass.label}`,
     reels: { spirit: ref(spirit), mix: ref(mix), method: ref(r.method), glass: ref(r.glass), garnish: ref(r.garnish) },
     specs: [...(spirit.id === 'aperitivo' ? [] : baseLines(spirit, 5)), ...mix.ingredients.map((i) => ({ name: i.name, amount: amt(i) }))],
-    orderLine: 'Show this card to a patient bartender.',
-    note: 'Unfiltered pull — house rules suspended.',
+    orderLine: '',
+    note: 'Unfiltered: ignores exclusions and holds, and may not be compatible. Not a validated recipe; the amounts below are placeholders.',
     bottleKey: spirit.bottleKey, glassKey: r.glass.id,
   };
 }
