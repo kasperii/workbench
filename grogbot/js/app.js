@@ -52,9 +52,7 @@ function buildReels() {
   $('#reels').innerHTML = REELS.map(({ k }) => `
     <button type="button" class="reel" data-k="${k}" aria-pressed="false">
       <span class="art" aria-hidden="true"></span>
-      <span class="conn" aria-hidden="true"></span>
-      <span class="stop">&ndash;</span>
-      <span class="tag" aria-hidden="true"></span>
+      <span class="box"><span class="conn" aria-hidden="true"></span><span class="stop">&ndash;</span><span class="tag" aria-hidden="true"></span></span>
     </button>`).join('');
   $('#reels').addEventListener('click', (e) => {
     const b = e.target.closest('.reel');
