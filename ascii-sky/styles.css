@@ -52,6 +52,10 @@ a { color: inherit; }
 .start[hidden] { display: none; }
 .logo { margin: 0 0 8px; font: 14px/1.3 var(--mono); text-align: left; color: #dfe6f5; }
 .start p { max-width: 30em; margin: 0; }
+.go { padding: 10px 16px; border: 0; background: none; font-size: 18px; letter-spacing: 0.04em; cursor: pointer; }
+.go:hover, .go:focus-visible { color: #fff; }
+.start .link { text-decoration: none; opacity: 0.6; }
+.start .link:hover, .start .link:focus-visible { opacity: 1; }
 .primary {
   padding: 12px 20px; border-radius: 24px; border: 1px solid var(--ui); background: rgba(200, 215, 255, 0.08); cursor: pointer;
 }
