@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ASCII Sky</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<canvas id="sky" aria-label="Star map. Tap a star to identify it."></canvas>
+
+<div id="hud" class="hud" aria-live="off">
+  <span id="hud-dir"></span>
+  <span id="hud-time"></span>
+</div>
+<p id="toast" class="toast" role="status" hidden></p>
+
+<div class="controls">
+  <button type="button" id="btn-mode" class="pill" aria-pressed="false">drag</button>
+  <button type="button" id="btn-settings" class="pill" aria-haspopup="dialog" aria-label="Settings">≡</button>
+</div>
+
+<section id="card" class="card" hidden aria-live="polite">
+  <button type="button" class="close" id="card-close" aria-label="Close">×</button>
+  <h2 id="card-title"></h2>
+  <p id="card-sub" class="sub"></p>
+  <dl id="card-facts"></dl>
+</section>
+
+<section id="start" class="start">
+  <pre class="logo" aria-hidden="true">   .      ·    +        .
+ ·     ✦        .   *
+     .     ·  A S C I I   S K Y
+  +      .         ·    .    ✦
+     ·        *  .        ·</pre>
+  <p>Point your phone at the sky to see the stars in that direction, drawn as text.</p>
+  <button type="button" id="btn-start" class="primary">Start · use motion &amp; location</button>
+  <button type="button" id="btn-explore" class="link">Explore by dragging instead</button>
+  <p class="fine">Location and motion stay on this device. Nothing is sent anywhere.</p>
+</section>
+
+<dialog id="settings" class="settings">
+  <form method="dialog">
+    <h2>Settings</h2>
+    <fieldset>
+      <legend>Look</legend>
+      <label>Theme
+        <select name="theme">
+          <option value="colour">Star colours</option>
+          <option value="terminal">Terminal green</option>
+          <option value="red">Night vision red</option>
+        </select>
+      </label>
+      <label>Glyphs
+        <select name="glyphs">
+          <option value="unicode">✹ ✦ * + · .</option>
+          <option value="ascii">@ # * + : . (ASCII only)</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="lines"> Constellation lines</label>
+      <label class="check"><input type="checkbox" name="labels"> Names</label>
+      <label class="check"><input type="checkbox" name="nearby"> Mark nearby stars (°, within 5 pc)</label>
+      <label class="check"><input type="checkbox" name="flicker"> Twinkle</label>
+    </fieldset>
+    <fieldset>
+      <legend>Time</legend>
+      <label>Offset <output id="time-out">now</output>
+        <input type="range" name="timeOffset" min="-720" max="720" step="10" value="0">
+      </label>
+      <button type="button" id="btn-now" class="link">Back to now</button>
+    </fieldset>
+    <fieldset>
+      <legend>Location</legend>
+      <div class="row">
+        <label>Lat <input type="number" name="lat" step="0.01" min="-90" max="90" inputmode="decimal"></label>
+        <label>Lon <input type="number" name="lon" step="0.01" min="-180" max="180" inputmode="decimal"></label>
+      </div>
+      <button type="button" id="btn-gps" class="link">Use my location</button>
+      <p id="loc-note" class="fine"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Compass</legend>
+      <p class="fine">In motion mode, drag sideways to nudge the sky onto the real stars. The nudge is remembered.</p>
+      <p id="align-note" class="fine"></p>
+      <button type="button" id="btn-align-reset" class="link">Reset alignment</button>
+    </fieldset>
+    <details>
+      <summary>About &amp; credits</summary>
+      <p class="fine">Stars from the <a href="https://github.com/astronexus/HYG-Database" rel="noreferrer">HYG database</a> v4.1 (CC BY-SA 4.0), filtered to magnitude 6.5 and repacked; the packed file is CC BY-SA 4.0 too.
+      Constellation lines from <a href="https://github.com/ofrohn/d3-celestial" rel="noreferrer">d3-celestial</a> (BSD-3-Clause).
+      Positions of the Sun, Moon and planets by <a href="https://github.com/cosinekitty/astronomy" rel="noreferrer">Astronomy Engine</a> (MIT).
+      Magnetic declination from the World Magnetic Model via <a href="https://github.com/naturalatlas/geomagnetism" rel="noreferrer">geomagnetism</a> (Apache-2.0).</p>
+    </details>
+    <button type="submit" class="primary">Done</button>
+  </form>
+</dialog>
+</body>
+</html>
