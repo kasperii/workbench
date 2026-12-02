@@ -14,11 +14,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 .masthead { position: relative; text-align: center; min-height: 48px; padding-top: 4px; }
 .masthead h1 { padding: 0 56px; line-height: 44px; }
-.logo { position: absolute; top: 0; right: 0; width: 44px; height: 44px; background: url("assets/bartender.svg") 0 0 / 100% 400% no-repeat; pointer-events: none; }
+/* The logo lives inside .rule-double (position: relative), so top is measured from that box's padding edge, 1px below its top border. The torso ends at 57.75/64 of the 40px sprite (~36.1px), so top: -37px puts it on the rule's top stroke, independent of masthead margins. */
+.logo { position: absolute; top: -37px; right: 4px; width: 40px; height: 40px; background: url("assets/bartender.svg") 0 0 / 100% 400% no-repeat; pointer-events: none; }
 .logo.shake { animation: logo-shake .3s 2 steps(1, end); }
 @keyframes logo-shake { 0% { background-position: 0 0; } 25% { background-position: 0 33.333%; } 50% { background-position: 0 66.667%; } 75% { background-position: 0 100%; } 100% { background-position: 0 0; } }
 h1 { font-weight: 500; font-size: 15px; letter-spacing: .42em; text-indent: .42em; text-transform: uppercase; font-variant-caps: all-small-caps; }
-.rule-double { margin: 4px 0 8px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); height: 4px; }
+.rule-double { position: relative; margin: 4px 0 8px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); height: 4px; }
 
 /* Five reels in one row; art floats above each bordered box. */
 .reels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.38fr) minmax(0, 0.95fr) minmax(0, 0.82fr) minmax(0, 0.95fr); gap: 0; margin-top: 18px; align-items: stretch; }
