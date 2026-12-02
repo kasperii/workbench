@@ -15,6 +15,7 @@
 <main class="card">
   <header class="masthead">
     <h1>Grogbot</h1>
+    <span class="logo" id="logo" aria-hidden="true"></span>
     <div class="rule-double" aria-hidden="true"></div>
   </header>
 
@@ -24,7 +25,8 @@
 
   <div class="actions">
     <button id="pull" class="pull" type="button">Pull</button>
-    <button id="lucky" class="lucky" type="button" aria-label="Lucky spin — fully random" title="Lucky spin — fully random">
+    <button id="prefs-toggle" class="prefs-toggle" type="button" aria-expanded="false" aria-controls="prefs"><span>Preferences</span><span class="cue" id="prefs-cue" hidden></span></button>
+    <button id="lucky" class="lucky" type="button" aria-label="Adventurous spin: a more exploratory pull that respects all holds and filters" title="Adventurous spin: more exploratory, respects all holds and filters">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
         <path d="M12 11 C9 5 3.5 6 5.5 10 C6.5 11.5 9.5 11.5 12 11 Z"/>
         <path d="M12 11 C15 5 20.5 6 18.5 10 C17.5 11.5 14.5 11.5 12 11 Z"/>
@@ -35,9 +37,57 @@
     </button>
   </div>
 
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+
+  <section class="prefs" id="prefs" aria-label="Preferences" hidden>
+    <fieldset>
+      <legend>Style</legend>
+      <div class="seg">
+        <label><input type="radio" name="bias" value="0"><span>More classics</span></label>
+        <label><input type="radio" name="bias" value="0.5" checked><span>Balanced</span></label>
+        <label><input type="radio" name="bias" value="1"><span>More exploratory</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Flavor nudges</legend>
+      <div class="chips" data-group="nudges">
+        <label><input type="checkbox" value="stiff"><span>Stiff</span></label>
+        <label><input type="checkbox" value="sweet"><span>Sweet</span></label>
+        <label><input type="checkbox" value="dry"><span>Dry</span></label>
+        <label><input type="checkbox" value="sour"><span>Sour</span></label>
+        <label><input type="checkbox" value="bitter"><span>Bitter</span></label>
+        <label><input type="checkbox" value="long"><span>Long</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Leave out spirits</legend>
+      <div class="chips" data-group="spirits">
+        <label><input type="checkbox" value="whiskey"><span>Whiskey</span></label>
+        <label><input type="checkbox" value="rum"><span>Rum</span></label>
+        <label><input type="checkbox" value="gin"><span>Gin</span></label>
+        <label><input type="checkbox" value="vodka"><span>Vodka</span></label>
+        <label><input type="checkbox" value="tequila"><span>Tequila</span></label>
+        <label><input type="checkbox" value="brandy"><span>Brandy</span></label>
+        <label><input type="checkbox" value="aperitivo"><span>Aperitivo</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Avoid allergens</legend>
+      <div class="chips" data-group="allergens">
+        <label><input type="checkbox" value="egg"><span>Egg</span></label>
+        <label><input type="checkbox" value="dairy"><span>Dairy</span></label>
+        <label><input type="checkbox" value="fish"><span>Fish</span></label>
+        <label><input type="checkbox" value="nuts"><span>Nuts</span></label>
+        <label><input type="checkbox" value="sulfites"><span>Sulfites</span></label>
+      </div>
+      <p class="caveat">Filters use known recipe ingredients only. For a real drink, check labels, allergens and cross-contact.</p>
+    </fieldset>
+    <p class="applies">Changes apply on the next spin. Holds are kept.</p>
+    <button type="button" class="link" id="prefs-reset">Reset preferences</button>
+  </section>
+
   <section class="result" id="result" aria-live="polite"></section>
 
-  <footer>House list · Unlisted draft</footer>
 </main>
 <script type="module" src="js/app.js"></script>
 </body>
