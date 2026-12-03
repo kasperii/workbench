@@ -48,12 +48,12 @@ const tex = (name, srgb = false, repeat = 1) => {
   if (repeat !== 1) { t.wrapS = THREE.RepeatWrapping; t.repeat.set(repeat, 1); }
   return t;
 };
-const frosting = (pre, repeat, disp) => new THREE.MeshPhysicalMaterial({
+const frosting = (pre, repeat, disp, bias = -disp * 0.5) => new THREE.MeshPhysicalMaterial({
   map: tex(`${pre}.jpg`, true, repeat),
   alphaMap: tex(`${pre}_a.png`, false, repeat),
   normalMap: tex(`${pre}_n.jpg`, false, repeat),
   displacementMap: tex(`${pre}_h.png`, false, repeat),
-  displacementScale: disp, displacementBias: -disp * 0.5,
+  displacementScale: disp, displacementBias: bias,
   alphaTest: 0.5, roughness: 0.72, sheen: 0.3, sheenRoughness: 0.6, sheenColor: 0xfff0e8,
 });
 
@@ -101,11 +101,10 @@ const add = (obj, cast = true, receive = true) => {
   add(new THREE.Mesh(g, mat));
 }
 
-// ---------- top: a dense plate so the border can rise out of it ----------
+// ---------- top: a dense plate; the border rises out of it as a real ring ----------
 {
   const g = new THREE.PlaneGeometry(2, 2, 400, 400).rotateX(-Math.PI / 2);
-  const m = add(new THREE.Mesh(g, frosting('top', 1, meta.dispTop)));
-  m.position.y = H + meta.dispTop * 0.5;
+  add(new THREE.Mesh(g, frosting('top', 1, meta.dispTop, 0))).position.y = H;
 }
 
 // ---------- plate ----------
@@ -130,17 +129,92 @@ const add = (obj, cast = true, receive = true) => {
   })), false, true).position.y = -0.03;
 }
 
-// ---------- stems: generated, since they are too thin to cut out ----------
+// ---------- cherries: 3D, on piped rosettes ----------
+// star-tip piping: a swept tube whose cross-section has ridges, twisting as it goes
+function pipe(pts, radius, { ridges = 8, depth = 0.18, twist = 4, seg = 110, radial = 32 } = {}) {
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  const frames = curve.computeFrenetFrames(seg, false);
+  const pos = [], idx = [], P = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) {
+    const u = i / seg;
+    curve.getPointAt(u, P);
+    const r = Math.max(radius(u), 0.0005), N = frames.normals[i], B = frames.binormals[i];
+    for (let j = 0; j <= radial; j++) {
+      const a = (j / radial) * Math.PI * 2;
+      const rr = r * (1 + depth * Math.cos(ridges * a + twist * u));
+      pos.push(P.x + rr * (Math.cos(a) * N.x + Math.sin(a) * B.x),
+               P.y + rr * (Math.cos(a) * N.y + Math.sin(a) * B.y),
+               P.z + rr * (Math.cos(a) * N.z + Math.sin(a) * B.z));
+    }
+  }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < radial; j++) {
+    const a = i * (radial + 1) + j, b = a + radial + 1;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+const swell = (peak, at, tail) => (u) =>
+  peak * Math.sqrt(Math.sin(Math.PI * 0.5 * Math.min(u / at, 1))) * Math.pow(1 - Math.max(0, u - at) / (1 - at), tail);
+
+const pinkMat = new THREE.MeshPhysicalMaterial({
+  color: new THREE.Color(meta.pinkColor).lerp(new THREE.Color(0xf4a99c), 0.5), roughness: 0.72,
+  emissive: 0x3a1410,                      // lift the shade under the cherry: frosting scatters light
+  sheen: 0.3, sheenRoughness: 0.6, sheenColor: 0xfff0e8,
+});
+// maraschino cherries: deep glossy red with a candied sheen
+const cherryMat = new THREE.MeshPhysicalMaterial({
+  color: 0xd01c12, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.05,
+  emissive: 0x5a0a02,                      // a little inner glow, like syrup-soaked fruit
+  sheen: 0.5, sheenColor: 0xff7a40, sheenRoughness: 0.35,
+});
 const stemMat = new THREE.MeshPhysicalMaterial({ color: 0xa8281a, roughness: 0.3, clearcoat: 0.8 });
 const tipGeo = new THREE.SphereGeometry(0.014, 12, 8);
-const cosE = Math.cos(THREE.MathUtils.degToRad(meta.elev));
-function addStem(c, i) {
+
+function cherryGeo(r, i) {
+  // a slightly squashed, lumpy sphere with a dimple where the stem goes in
+  const g = new THREE.SphereGeometry(r, 48, 32);
+  const p = g.attributes.position, v = new THREE.Vector3();
+  for (let k = 0; k < p.count; k++) {
+    v.fromBufferAttribute(p, k).divideScalar(r);
+    const lump = 1 + 0.035 * Math.sin(3.1 * v.x + i) * Math.sin(2.7 * v.z + 2 * i) + 0.02 * Math.sin(5 * v.y + i);
+    const dimple = v.y > 0 ? 0.22 * Math.exp(-(v.x * v.x + v.z * v.z) / 0.06) : 0;
+    v.multiplyScalar(r * lump);
+    v.y = v.y * 0.9 - dimple * r;
+    p.setXYZ(k, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+meta.cherries.forEach((c, i) => {
   const rnd = (k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
-  const start = new THREE.Vector3(c.u + c.tx, H + (c.top * 0.9) / cosE, c.v);
-  const L = 0.36 + 0.14 * rnd(1);
-  const a = rnd(2) * Math.PI * 2;
-  const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-  const lean = 0.25 + 0.35 * rnd(3);
+  // keep them on the flat cream, inside the raised border
+  const d = Math.hypot(c.u, c.v), k = d > 0.58 ? 0.58 / d : 1;
+  const base = new THREE.Vector3(c.u * k, H, c.v * k);
+  const r = Math.min(c.r, 0.13);
+
+  // rosette: a cone swirl of star-tip piping
+  const size = r * 0.85, pts = [], phase = rnd(4) * Math.PI * 2;
+  for (let s = 0; s <= 30; s++) {
+    const t = s / 30, a = phase + t * 1.6 * Math.PI * 2, rad = size * (1 - 0.85 * t);
+    pts.push(new THREE.Vector3(base.x + Math.cos(a) * rad, H + size * (0.25 + 1.1 * t), base.z + Math.sin(a) * rad));
+  }
+  add(new THREE.Mesh(pipe(pts, swell(size * 0.7, 0.15, 0.6)), pinkMat));
+
+  // cherry, nestled into the rosette
+  const cy = H + size * 1.2 + r * 0.8;
+  const ch = add(new THREE.Mesh(cherryGeo(r, i), cherryMat));
+  ch.position.set(base.x, cy, base.z);
+  ch.rotation.set((rnd(5) - 0.5) * 0.3, rnd(6) * 6.28, (rnd(7) - 0.5) * 0.3);
+
+  // stem from the dimple: rises, then bows over
+  const start = new THREE.Vector3(base.x, cy + r * 0.62, base.z);
+  const L = 0.36 + 0.14 * rnd(1), a = rnd(2) * Math.PI * 2;
+  const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), lean = 0.25 + 0.35 * rnd(3);
   const curve = new THREE.CubicBezierCurve3(
     start,
     start.clone().add(new THREE.Vector3(0, L * 0.5, 0)),
@@ -149,35 +223,7 @@ function addStem(c, i) {
   );
   add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.0075, 8), stemMat));
   add(new THREE.Mesh(tipGeo, stemMat)).position.copy(curve.getPoint(1));
-}
-
-// ---------- cherries: billboards straight from the photo ----------
-{
-  const atlas = tex('cherries.png', true);
-  // a soft shadow under each cherry, since a billboard casts none
-  const blob = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const g = c.getContext('2d'), grd = g.createRadialGradient(32, 32, 4, 32, 32, 32);
-    grd.addColorStop(0, 'rgba(60,20,10,0.45)'); grd.addColorStop(1, 'rgba(60,20,10,0)');
-    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
-    return new THREE.CanvasTexture(c);
-  })();
-  meta.cherries.forEach((c, i) => {
-    const t = atlas.clone();
-    t.offset.set(c.uv[0], c.uv[1]);
-    t.repeat.set(c.uv[2] - c.uv[0], c.uv[3] - c.uv[1]);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, alphaTest: 0.5 }));
-    s.center.set(c.ax, c.ay);
-    s.scale.set(c.w, c.h, 1);
-    s.position.set(c.u, H + meta.dispTop * 0.3, c.v);
-    cake.add(s);
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false }));
-    sh.position.set(c.u + 0.04, H + meta.dispTop * 0.5 + 0.003, c.v - 0.03);
-    cake.add(sh);
-    addStem(c, i);
-  });
-}
+});
 
 // ---------- ground: just a soft contact shade (it floats over the backdrop) ----------
 {
@@ -197,7 +243,7 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  const dist = 9.5 * Math.max(1, 1.0 / camera.aspect);
+  const dist = 13 * Math.max(1, 1.0 / camera.aspect);   // smaller: room to float
   camera.position.set(0, target.y + dist * Math.sin(elev), dist * Math.cos(elev));
   camera.lookAt(target);
   camera.updateProjectionMatrix();
