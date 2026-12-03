@@ -201,7 +201,7 @@ side_w = 2 * np.pi / TILES
 nrm = normals(hgt, col, side_w / W_TILE, (H_HI - H_LO) * 1.19 / H_BAND, DISP_SIDE)
 # displacement gets a smoothed height (sharp steps fold the mesh); detail lives in the normals
 save('side', col, 'jpg'); save('side_a', alpha, 'png'); save('side_n', nrm, 'jpg')
-save('side_h', ndi.gaussian_filter(hgt, 5, mode='wrap'), 'png')
+save('side_h', ndi.gaussian_filter(hgt, 3, mode='wrap'), 'png')
 
 # ---------------------------------------------------------------- top (clean sheet)
 u, v = np.meshgrid(np.linspace(-1, 1, T_TOP), np.linspace(-1, 1, T_TOP))
@@ -223,7 +223,7 @@ ring = np.clip(ring / np.percentile(ring[ta > 0.5], 97), 0, 1) ** 0.8
 th_ = np.clip(0.62 * ring + 0.5 * rel * ring + 0.06 * rel, 0, 1)
 tn = normals(th_, tcol, 2 / T_TOP, 2 / T_TOP, DISP_TOP * 0.5, detail=0.2, wrap=False)
 save('top', tcol, 'jpg'); save('top_a', ta, 'png'); save('top_n', tn, 'jpg')
-save('top_h', ndi.gaussian_filter(th_, 4), 'png')
+save('top_h', ndi.gaussian_filter(th_, 2.5), 'png')
 
 # ---------------------------------------------------------------- cherries
 # only where they sit and how big they are: cake.js builds them in 3D
