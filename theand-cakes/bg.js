@@ -73,7 +73,7 @@ void main() {
   vec3 L = normalize(vec3(-0.5, 0.6, 0.9));
   vec3 Hh = normalize(L + vec3(0.0, 0.0, 1.0));
   float nh = max(dot(n, Hh), 0.0);
-  c += 0.20 * pow(nh, 10.0) * glass + 0.7 * pow(nh, 160.0) * glass;
+  c += 0.22 * pow(nh, 10.0) * glass + 0.35 * pow(nh, 60.0) * glass;
   c += 0.06 * g;                                       // the ribbon catches a little light
   // bright rims where the glass curves away, like liquid glass edges
   float slope = length(vec2(hx, hy)) * 60.0;
@@ -111,7 +111,7 @@ if (gl) {
   const uRes = gl.getUniformLocation(prog, 'res'), uT = gl.getUniformLocation(prog, 't');
   const uAsp = gl.getUniformLocation(prog, 'asp');
 
-  const SCALE = 0.5;   // soft gradients: half resolution is plenty
+  const SCALE = 0.25;  // it is blurred heavily in CSS: a quarter is plenty
   const resize = () => {
     canvas.width = Math.max(1, Math.round(innerWidth * SCALE));
     canvas.height = Math.max(1, Math.round(innerHeight * SCALE));
