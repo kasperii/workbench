@@ -17,8 +17,8 @@ const camera = new THREE.PerspectiveCamera(22, 1, 0.1, 100);
 const target = new THREE.Vector3(0, H * 0.5, 0);
 
 // light rides with the camera: front stays as photographed, edges fall off
-scene.add(new THREE.AmbientLight(0xffffff, 0.78 * Math.PI));
-const key = new THREE.DirectionalLight(0xffffff, 0.42 * Math.PI);
+scene.add(new THREE.AmbientLight(0xffffff, 0.7 * Math.PI));
+const key = new THREE.DirectionalLight(0xffffff, 0.34 * Math.PI);
 camera.add(key);
 key.position.set(0, 0, 1);
 scene.add(camera);
@@ -48,7 +48,7 @@ scene.add(cake);
       y = s * SKIRT * H;
     } else {
       r = h > 1 ? 1 - 0.12 * Math.pow((h - 1) / (hHi - 1), 1.5) : 1;   // crown leans in over the top
-      y = h * H;
+      y = h > 1 ? H * (1 + (h - 1) * 0.72) : h * H;   // squash the crown a little
     }
     prof.push(new THREE.Vector2(r, y));
     vs.push((h - hLo) / (hHi - hLo));
@@ -59,14 +59,14 @@ scene.add(cake);
   const t = tex('side.png');
   t.wrapS = THREE.RepeatWrapping;
   cake.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({
-    map: t, side: THREE.DoubleSide, alphaTest: 0.5,
+    map: t, alphaTest: 0.5,      // front faces only: from inside, the top's own border shows
   })));
 }
 
 // ---------- top ----------
 {
   const g = new THREE.CircleGeometry(1.0, 128).rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex('top.png') }));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex('top.png'), alphaTest: 0.5 }));
   m.position.y = H;
   cake.add(m);
 }
