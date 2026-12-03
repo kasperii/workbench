@@ -27,7 +27,7 @@ SECTOR = (-30.5, 49.4)            # degrees, rosette to rosette (3 swags)
 TILES = 5
 FADE = 5.0                        # degrees of cross-fade at the seam
 W_TILE, H_BAND, T_TOP = 1536, 1024, 1536
-DISP_SIDE, DISP_TOP = 0.07, 0.07  # world units for height 0..1
+DISP_SIDE, DISP_TOP = 0.07, 0.2   # world units for height 0..1 (top: 0 = flat cream)
 
 photo, enh, clean_p, cenh, out = sys.argv[1:6]
 os.makedirs(out, exist_ok=True)
@@ -194,6 +194,7 @@ def period(a):
     return np.concatenate([a[:, f:W_TILE], seam], 1)
 
 
+pink_albedo = np.median(col[bpink & (alpha > 0.5) & (HS > 1.0)], 0)   # for the 3D rosettes
 col, alpha, hgt = period(col), period(alpha), period(hgt)
 alpha = ndi.gaussian_filter((alpha > 0.5).astype(np.float32), 1.0)   # no half-faded ghosts at the seam
 side_w = 2 * np.pi / TILES
@@ -214,62 +215,33 @@ ta = ndi.gaussian_filter(ndi.binary_opening(ta, iterations=4).astype(np.float32)
 tr, tg, tb = tcol[..., 0], tcol[..., 1], tcol[..., 2]
 tpink = ((tr - tg) - (tg - tb) > 0.02) & (r > 0.55)
 tcol = balance(delight(tcol, ta, sigma=80, target=ALBEDO_L, keep=0.25), tpink, ta)
-th_ = relief(at_depth(cdep, CE, xs, ys), ta, tpink, sigma=90)
-tn = normals(th_, tcol, 2 / T_TOP, 2 / T_TOP, DISP_TOP, detail=0.2, wrap=False)
+# the border is a real raised ring (so it stands up on the far side too):
+# a smooth bump where the piping is, with the depth model's detail on top
+rel = relief(at_depth(cdep, CE, xs, ys), ta, tpink, sigma=90) - 0.5
+ring = ndi.gaussian_filter((tpink & (ta > 0.5)).astype(np.float32), 14)
+ring = np.clip(ring / np.percentile(ring[ta > 0.5], 97), 0, 1) ** 0.8
+th_ = np.clip(0.62 * ring + 0.5 * rel * ring + 0.06 * rel, 0, 1)
+tn = normals(th_, tcol, 2 / T_TOP, 2 / T_TOP, DISP_TOP * 0.5, detail=0.2, wrap=False)
 save('top', tcol, 'jpg'); save('top_a', ta, 'png'); save('top_n', tn, 'jpg')
-save('top_h', ndi.gaussian_filter(th_, 5), 'png')
+save('top_h', ndi.gaussian_filter(th_, 4), 'png')
 
-# ---------------------------------------------------------------- cherries (sharp, from the 4x)
+# ---------------------------------------------------------------- cherries
+# only where they sit and how big they are: cake.js builds them in 3D
 dist = ndi.distance_transform_edt(ndi.binary_fill_holes(cherry))
 bodies, n = ndi.label(dist > 13)
-lab = bodies.copy()
-grow = ndi.binary_fill_holes(ndi.binary_closing(cherry, iterations=1))
-for _ in range(400):
-    d = ndi.grey_dilation(lab, size=3)
-    new = (lab == 0) & grow & (d > 0)
-    if not new.any():
-        break
-    lab[new] = d[new]
-gy, gx = np.mgrid[0:img.shape[0], 0:img.shape[1]]
-sprites, placed = [], []
-S = E['scale']
+placed = []
 for k in range(1, n + 1):
     fy, fx = np.where(bodies == k)
-    bx = int(round(fx.mean()))
-    ros = (((gx - bx) / 44.0) ** 2 + ((gy - (fy.max() + 2)) / 24.0) ** 2 < 1) & pink
-    body = ndi.binary_dilation(bodies == k, iterations=15) & (lab == k)   # stems are 3D
-    m = ndi.binary_fill_holes(ndi.binary_closing(body | ros, iterations=2))
-    m = ndi.binary_opening(m, iterations=1)
-    cl, cn = ndi.label(m)
-    if cn > 1:
-        m = cl == (1 + np.argmax(ndi.sum(m, cl, range(1, cn + 1))))
-    yy, xx = np.where(m)
-    by = yy.max() - 4
-    x0, x1, y0, y1 = xx.min() - 3, xx.max() + 4, yy.min() - 3, yy.max() + 4
-    rgb = x4[(y0 - E['y0']) * S:(y1 - E['y0']) * S, (x0 - E['x0']) * S:(x1 - E['x0']) * S]
-    a = np.asarray(Image.fromarray(m[y0:y1, x0:x1].astype(np.float32)).resize(
-        (rgb.shape[1], rgb.shape[0]), Image.BILINEAR))
-    a = np.clip((ndi.gaussian_filter(a, 1.5) - 0.5) * 3 + 0.5, 0, 1)
-    sprites.append(np.concatenate([rgb, a[..., None]], -1))
-    placed.append(dict(u=(bx - P['cx']) / P['R'], v=(by + 8 - P['ytop']) / P['b'],
-                       w=(x1 - x0) / P['R'], h=(y1 - y0) / P['R'],
-                       ax=(bx - x0) / (x1 - x0), ay=(y1 - by) / (y1 - y0),
-                       top=(by - fy.min() + 13) / P['R'],
-                       tx=(int(np.median(fx[fy < fy.min() + 6])) - bx) / P['R']))
-hmax = max(s.shape[0] for s in sprites)
-atlas = np.zeros((hmax, sum(s.shape[1] for s in sprites), 4), np.float32)
-x = 0
-for sp, p in zip(sprites, placed):
-    atlas[hmax - sp.shape[0]:, x:x + sp.shape[1]] = sp
-    p['uv'] = [x / atlas.shape[1], 0, (x + sp.shape[1]) / atlas.shape[1], sp.shape[0] / hmax]
-    x += sp.shape[1]
-Image.fromarray((atlas * 255).astype(np.uint8), 'RGBA').save(f'{out}/cherries.png', optimize=True)
+    rad = float(dist[bodies == k].max()) + 2           # body radius in pixels
+    bx, by = fx.mean(), fy.max() + 2 + 12              # its rosette's foot, on the top plane
+    placed.append(dict(u=(bx - P['cx']) / P['R'], v=(by - P['ytop']) / P['b'], r=rad / P['R']))
 
 # ---------------------------------------------------------------- meta
-plate_rgb = np.median(img[plate & (gy > 900)], 0)
+plate_rgb = np.median(img[plate & (np.arange(img.shape[0])[:, None] > 900)], 0)
 meta = dict(H=(P['ybot'] - P['ytop']) / (P['R'] * np.sqrt(1 - (P['b'] / P['R']) ** 2)),
             hLo=H_LO, hHi=H_HI, tiles=TILES, dispSide=DISP_SIDE, dispTop=DISP_TOP,
-            plateR=414 / P['R'], plateColor='#%02x%02x%02x' % tuple((plate_rgb * 255).astype(int)),
+            plateR=414 / P['R'], pinkColor='#%02x%02x%02x' % tuple((pink_albedo * 255).astype(int)),
+            plateColor='#%02x%02x%02x' % tuple((plate_rgb * 255).astype(int)),
             elev=float(np.degrees(np.arcsin(P['b'] / P['R']))), cherries=placed)
 json.dump(meta, open(f'{out}/meta.json', 'w'), indent=1)
 print({k: v for k, v in meta.items() if k != 'cherries'}, len(placed), 'cherries')
