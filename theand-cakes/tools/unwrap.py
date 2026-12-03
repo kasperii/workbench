@@ -118,7 +118,8 @@ for k in range(1, n + 1):
     by = fy.max() + 12                     # body bottom ... plus the rosette under it
     gy, gx = np.mgrid[0:Hh, 0:Ww]
     ros = (((gx - bx) / 44.0) ** 2 + ((gy - (fy.max() + 2)) / 24.0) ** 2 < 1) & pink
-    m = ndi.binary_fill_holes(ndi.binary_closing((lab == k) | ros, iterations=2))
+    body = ndi.binary_dilation(bodies == k, iterations=15) & (lab == k)   # no stem: it is 3D now
+    m = ndi.binary_fill_holes(ndi.binary_closing(body | ros, iterations=2))
     m = ndi.binary_opening(m, iterations=1)
     cl, cn = ndi.label(m)                  # drop stray stem pieces
     if cn > 1:
@@ -131,7 +132,8 @@ for k in range(1, n + 1):
     sprites.append(np.concatenate([rgb, a[..., None]], -1))
     placed.append(dict(u=(bx - P['cx']) / P['R'], v=(by + 8 - P['ytop']) / P['b'],
                        w=(x1 - x0) / P['R'], h=(y1 - y0) / P['R'],
-                       ax=(bx - x0) / (x1 - x0), ay=(y1 - by) / (y1 - y0)))
+                       ax=(bx - x0) / (x1 - x0), ay=(y1 - by) / (y1 - y0),
+                       top=(by - fy.min() + 13) / P['R'], tx=(int(np.median(fx[fy < fy.min() + 6])) - bx) / P['R']))
 hmax = max(s.shape[0] for s in sprites)
 atlas = np.zeros((hmax, sum(s.shape[1] for s in sprites), 4), np.float32)
 x = 0
