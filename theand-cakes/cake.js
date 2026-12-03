@@ -57,6 +57,13 @@ const frosting = (pre, repeat, disp, bias = -disp * 0.5) => new THREE.MeshPhysic
   alphaTest: 0.5, roughness: 0.72, sheen: 0.3, sheenRoughness: 0.6, sheenColor: 0xfff0e8,
 });
 
+// mesh density: the displacement maps hold more detail than a light mesh can
+// show. Phones and small screens get a lighter tier.
+const light = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+const Q = light
+  ? { around: 1280, rows: 420, topAround: 720, topRings: 200 }
+  : { around: 2048, rows: 640, topAround: 1024, topRings: 320 };
+
 const cake = new THREE.Group();
 scene.add(cake);
 const add = (obj, cast = true, receive = true) => {
@@ -67,7 +74,7 @@ const add = (obj, cast = true, receive = true) => {
 {
   const SKIRT = 0.13, FLARE = 0.12;
   const prof = [], vs = [];
-  const n = 320;
+  const n = Q.rows;
   for (let i = 0; i <= n; i++) {
     const h = hLo + (hHi - hLo) * (i / n);
     let r, y;
@@ -85,7 +92,7 @@ const add = (obj, cast = true, receive = true) => {
     prof.push(new THREE.Vector2(r, y));
     vs.push((h - hLo) / (hHi - hLo));
   }
-  const g = new THREE.LatheGeometry(prof, 720);
+  const g = new THREE.LatheGeometry(prof, Q.around);
   const uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setY(i, vs[i % (n + 1)]);
   const mat = frosting('side', meta.tiles, meta.dispSide);
@@ -103,7 +110,8 @@ const add = (obj, cast = true, receive = true) => {
 
 // ---------- top: a dense plate; the border rises out of it as a real ring ----------
 {
-  const g = new THREE.PlaneGeometry(2, 2, 400, 400).rotateX(-Math.PI / 2);
+  // polar grid: vertices go where the border is, not into the corners
+  const g = new THREE.RingGeometry(0, 1, Q.topAround, Q.topRings).rotateX(-Math.PI / 2);
   add(new THREE.Mesh(g, frosting('top', 1, meta.dispTop, 0))).position.y = H;
 }
 
