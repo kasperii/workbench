@@ -89,9 +89,35 @@ scene.add(cake);
   })));
 }
 
+// ---------- stems: generated, since they are too thin to cut out ----------
+// A billboard's point at screen height d sits at world height d / cos(elev)
+// above its base; starting there, the stem appears to leave the cherry's top.
+const stemMat = new THREE.MeshLambertMaterial({ color: 0xb02a1c, emissive: 0x3a0804 });
+const tipGeo = new THREE.SphereGeometry(0.014, 12, 8);
+function addStem(c, i) {
+  const rnd = (k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const cosE = Math.cos(THREE.MathUtils.degToRad(meta.elev));
+  const start = new THREE.Vector3(c.u + c.tx, H + (c.top * 0.9) / cosE, c.v);
+  const L = 0.36 + 0.14 * rnd(1);
+  const a = rnd(2) * Math.PI * 2;
+  const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+  const lean = 0.25 + 0.35 * rnd(3);
+  const curve = new THREE.CubicBezierCurve3(
+    start,
+    start.clone().add(new THREE.Vector3(0, L * 0.5, 0)),
+    start.clone().add(new THREE.Vector3(0, L * 0.95, 0)).addScaledVector(dir, L * lean * 0.5),
+    start.clone().add(new THREE.Vector3(0, L * (0.95 - lean * 0.4), 0)).addScaledVector(dir, L * lean),
+  );
+  cake.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.0075, 8), stemMat));
+  const tip = new THREE.Mesh(tipGeo, stemMat);
+  tip.position.copy(curve.getPoint(1));
+  cake.add(tip);
+}
+
 // ---------- cherries: billboards straight from the photo ----------
 {
   const atlas = tex('cherries.png');
+  let i = 0;
   for (const c of meta.cherries) {
     const t = atlas.clone();
     t.offset.set(c.uv[0], c.uv[1]);
@@ -101,6 +127,7 @@ scene.add(cake);
     s.scale.set(c.w, c.h, 1);
     s.position.set(c.u, H, c.v);
     cake.add(s);
+    addStem(c, i++);
   }
 }
 
