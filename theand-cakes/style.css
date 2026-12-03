@@ -1,2 +1,4 @@
-html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
-canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; }
+html, body { margin: 0; height: 100%; background: #fbeee9; overflow: hidden; }
+canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
+#bg { z-index: 0; }
+#c { z-index: 1; }

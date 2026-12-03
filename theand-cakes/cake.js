@@ -179,12 +179,8 @@ function addStem(c, i) {
   });
 }
 
-// ---------- ground: shadow catcher plus a soft contact shade ----------
+// ---------- ground: just a soft contact shade (it floats over the backdrop) ----------
 {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 8).rotateX(-Math.PI / 2),
-    new THREE.ShadowMaterial({ opacity: 0.16 }));
-  m.position.y = -0.055; m.receiveShadow = true;
-  scene.add(m);
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d'), grd = g.createRadialGradient(128, 128, 60, 128, 128, 128);
   grd.addColorStop(0, 'rgba(40,25,15,0.28)'); grd.addColorStop(1, 'rgba(40,25,15,0)');
