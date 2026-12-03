@@ -1,6 +1,10 @@
 """Unwrap a front photo of a round cake into textures for a spinning 3D proxy.
 
-usage: python3 unwrap.py photo.jpg outdir/
+usage: python3 unwrap.py photo.jpg outdir/ [clean.png]
+
+With clean.png (the same cake re-shot or separated on a smooth background:
+side view left, top view right), side and top detail come from it and the
+large-scale light, colour and shadow come from photo.jpg.
 
 The photo is treated as an orthographic view from ~30 degrees above. Ellipse
 parameters (pixels) are fitted by eye for the source photo and live in P.
@@ -25,7 +29,12 @@ SECTOR = (-30.5, 49.4)            # degrees, rosette to rosette (3 swags)
 TILES = 5
 FADE = 5.0                        # degrees of cross-fade at each seam
 
+# clean sheet: side view ellipses, top view ellipse (outer edge of the border)
+C = dict(cx=462, R=393, b=175, ytop=300, ybot=700, tcx=1208, tcy=320, tR=296, tb=232)
+C_SECTOR = (-23.5, 49.3)
+
 src, out = sys.argv[1], sys.argv[2]
+clean_src = sys.argv[3] if len(sys.argv) > 3 else None
 os.makedirs(out, exist_ok=True)
 img = np.asarray(Image.open(src).convert('RGB')).astype(np.float32) / 255
 Hh, Ww, _ = img.shape
@@ -51,38 +60,76 @@ wood = (r_ - b_ > 0.18) & ~pink
 
 # ---------------------------------------------------------------- side band
 W_TILE, H_BAND = 512, 512
-th0, th1 = SECTOR
-span = th1 - th0
-ext = np.radians(np.linspace(th0 - FADE, th1 + FADE, int(W_TILE * (span + 2 * FADE) / span)))
+FF = FADE / (SECTOR[1] - SECTOR[0])       # fade, as a fraction of one period
+ts = np.linspace(-FF, 1 + FF, int(W_TILE * (1 + 2 * FF)))
 hs = np.linspace(H_HI, H_LO, H_BAND)
-TH, HS = np.meshgrid(ext, hs)
-xs = P['cx'] + P['R'] * np.sin(TH)
-ys = P['ybot'] + P['b'] * np.cos(TH) - HS * (P['ybot'] - P['ytop'])
-band = sample(img, xs, ys)
+TS, HS = np.meshgrid(ts, hs)
+rows = np.arange(len(hs))[:, None]
+rim_row = np.argmin(np.abs(hs - 1.0))
+base_row = np.argmin(np.abs(hs - 0.02))
+
+
+def band_coords(p, sector):
+    th = np.radians(sector[0] + TS * (sector[1] - sector[0]))
+    return (p['cx'] + p['R'] * np.sin(th),
+            p['ybot'] + p['b'] * np.cos(th) - HS * (p['ybot'] - p['ytop']))
+
+
+def band_alpha(fg, keep_low):
+    """crown: fg blobs above the rim that touch it; base border: keep_low below the base"""
+    soft = ndi.gaussian_filter(fg.astype(np.float32), 2.0) > 0.45
+    lab_a, _ = ndi.label(soft & (rows <= rim_row + 4))
+    near = lab_a[rim_row - 2:rim_row + 4]
+    crown = np.isin(lab_a, np.unique(near[near > 0]))
+    crown = ndi.binary_erosion(crown, iterations=3) | (rows >= rim_row - 6)  # trim glow fringe
+    crown &= np.isin(lab_a, np.unique(near[near > 0]))
+    # clip spikes: no column may rise far above its neighbourhood's outline
+    topr = np.where(crown.any(0), crown.argmax(0), rim_row).astype(float)
+    ref = ndi.median_filter(topr, 41, mode='wrap')
+    crown &= rows >= (ref - 6)[None, :]
+    low = ndi.gaussian_filter(keep_low.astype(np.float32), 2.0) > 0.45
+    a = np.where(rows < rim_row, crown, np.where(rows > base_row, low, True))
+    a = ndi.binary_fill_holes(a | (rows >= rim_row) & (rows <= base_row))
+    a = ndi.binary_opening(a, iterations=2)
+    return (ndi.gaussian_filter(a.astype(np.float32), 1.0) > 0.5).astype(np.float32)
+
+
+def blur_masked(a, m, sigma):
+    w = ndi.gaussian_filter(m.astype(np.float32), sigma)
+    return ndi.gaussian_filter(a * m[..., None], (sigma, sigma, 0)) / np.maximum(w, 1e-4)[..., None]
+
+
+def smooth_fg(im):
+    """the clean sheet's background is a soft blur: real things have texture"""
+    g = ndi.gaussian_gradient_magnitude(lum(im), 1.0)
+    return ndi.gaussian_filter(g, 3) > 0.008
+
+
+xs, ys = band_coords(P, SECTOR)
+o_band = sample(img, xs, ys)
 bpink = sample(pink[..., None].astype(np.float32), xs, ys)[..., 0] > 0.5
 bplate = sample(plate[..., None].astype(np.float32), xs, ys)[..., 0] > 0.5
+o_alpha = band_alpha(bpink, bpink & ~bplate)
+
+if clean_src:
+    clean = np.asarray(Image.open(clean_src).convert('RGB')).astype(np.float32) / 255
+    cfg = smooth_fg(clean)
+    cx_, cy_ = band_coords(C, C_SECTOR)
+    band = sample(clean, cx_, cy_)
+    bfg = sample(cfg[..., None].astype(np.float32), cx_, cy_)[..., 0] > 0.5
+    alpha = band_alpha(bfg, bfg)
+    # light transfer: the original's blurred colour over the clean one's
+    both = (alpha > 0.5) & (o_alpha > 0.5)
+    ratio = blur_masked(o_band, both, 22) / np.maximum(blur_masked(band, both, 22), 1e-3)
+    band = np.clip(band * np.clip(ratio, 0.35, 1.6), 0, 1)
+else:
+    band, alpha = o_band, o_alpha
 
 # flatten the left-to-right light fall-off so tiles match
 body = (HS > 0.2) & (HS < 0.9)
 col = np.array([np.median(lum(band)[body[:, i], i]) for i in range(band.shape[1])])
 col = ndi.gaussian_filter1d(col, 25)
 band = np.clip(band * (np.percentile(col, 90) / col)[None, :, None], 0, 1)
-
-# alpha: above the rim keep the pink blobs that connect down to the rim;
-# below the base keep the pink border, drop the plate
-soft = ndi.gaussian_filter(bpink.astype(np.float32), 2.0) > 0.45
-rim_row = np.argmin(np.abs(hs - 1.0))
-base_row = np.argmin(np.abs(hs - 0.02))
-rows = np.arange(len(hs))[:, None]
-above = soft & (rows <= rim_row + 4)
-lab_a, _ = ndi.label(above)
-touch = np.unique(lab_a[rim_row - 2:rim_row + 4][lab_a[rim_row - 2:rim_row + 4] > 0])
-crown = np.isin(lab_a, touch)
-below = soft & ~bplate & (rows >= base_row)
-alpha = np.where(rows < rim_row, crown, np.where(rows > base_row, below, True))
-alpha = ndi.binary_fill_holes(alpha | (rows >= rim_row) & (rows <= base_row))
-alpha = ndi.binary_opening(alpha, iterations=2)
-alpha = (ndi.gaussian_filter(alpha.astype(np.float32), 1.0) > 0.5).astype(np.float32)
 band = np.concatenate([band, alpha[..., None]], -1)
 
 # tile with cross-faded seams
@@ -172,6 +219,18 @@ creamy &= r < 0.8
 creamy = ndi.binary_erosion(creamy, iterations=3)
 top = pushpull(top, creamy)
 top_a = np.clip((1.02 - r) / 0.02, 0, 1)
+if clean_src:
+    # detail from the clean top view, light from the original's top
+    ctop = sample(clean, C['tcx'] + C['tR'] * u, C['tcy'] + C['tb'] * v)
+    cfg_t = sample(cfg[..., None].astype(np.float32), C['tcx'] + C['tR'] * u, C['tcy'] + C['tb'] * v)[..., 0] > 0.5
+    cfg_t = ndi.binary_fill_holes(ndi.binary_closing(cfg_t & (r < 1.02), iterations=3))
+    cfg_t = ndi.binary_opening(cfg_t, iterations=3)
+    inner = r < 0.6
+    gain = np.median(top[inner], 0) / np.median(ctop[inner], 0)
+    shade = ndi.gaussian_filter(lum(top), 40)
+    shade = shade / np.median(shade[inner])
+    top = np.clip(ctop * gain * shade[..., None], 0, 1)
+    top_a = ndi.gaussian_filter(cfg_t.astype(np.float32), 1.0)
 Image.fromarray((np.concatenate([top, top_a[..., None]], -1) * 255).astype(np.uint8), 'RGBA').save(f'{out}/top.png')
 
 # ---------------------------------------------------------------- plate (polar strip)
