@@ -390,7 +390,216 @@
       svg, particle: DOT, anchors: N.map((p) => [...p, 3.6 / 4.4]) });
   }
 
+  /* ================================================================ *
+   * Round 2                                                           *
+   * ================================================================ */
+  const R12 = [...Array(12).keys()].map((i) => pt(i * 30, 40));
+  const ringDots = (big = {}) => R12.map((p, i) => dot(p, big[i] || 4.3)).join('');
+  const ringAnchors = (big = {}) => R12.map((p, i) => [...p, (big[i] || 4.3) / 4.4]);
+  const PENTA = [0, 72, 144, 216, 288];
+  const pentaChords = (r, c = [0, 0]) => {
+    const T = PENTA.map((a) => pt(a, r, c));
+    return [[T[0], T[2]], [T[2], T[4]], [T[4], T[1]], [T[1], T[3]], [T[3], T[0]]];
+  };
+  const seg = (a, b) => `M${P(a)}L${P(b)}`;
+  let MINI_ASTER = '';
+  for (let i = 0; i < 5; i++) MINI_ASTER += `<path d="M0 0L${P(pt(i * 72, 7))}" ${stroke(3.4)}/>`;
+  function wavy(a, b, off) {
+    const n = norm([-(b[1] - a[1]), b[0] - a[0]]), pts = [];
+    for (let k = 0; k <= 32; k++) { const t = k / 32; pts.push(add(mix(a, b, t), mul(n, off(t)))); }
+    return 'M' + pts.map(P).join('L');
+  }
+
+  // 21 — Ring and pentagram
+  def({ name: 'Ring and pentagram', group: 'ring', family: 'node', feel: 'mechanical',
+    note: 'The EU circle of twelve, with five straight lines drawing a star inside it. Dots and lines never touch.',
+    svg: pentaChords(29).map(([a, b], k) => line(seg(a, b), 3.2, stage(k * .1, 2))).join('') + ringDots(),
+    particle: DOT, anchors: ringAnchors() });
+
+  // 22 — Ring and star outline
+  def({ name: 'Ring and outline', group: 'ring', family: 'node', feel: 'mechanical',
+    note: 'The circle of twelve around the outline of one star: the flag reduced to its two ideas.',
+    svg: line('M' + starPts(29, 12).map(P).join('L') + 'Z', 3) + ringDots(),
+    particle: DOT, anchors: ringAnchors() });
+
+  // 23 — Floating weave
+  {
+    let svg = '';
+    for (let i = 0; i < 12; i++) {
+      const a = R12[i], b = R12[(i + 5) % 12], d = norm(sub(b, a));
+      svg += line(seg(add(a, mul(d, 9)), sub(b, mul(d, 9))), 1.8, stage(i * .03, 1.6));
+    }
+    def({ name: 'Floating weave', group: 'ring', family: 'node', feel: 'mechanical',
+      note: 'Every dot reaches five places ahead, but the lines stop short: a star woven between the twelve, touching none of them.',
+      svg: svg + ringDots(), particle: DOT, anchors: ringAnchors() });
+  }
+
+  // 24 — Attention star
+  {
+    const W = [4.6, 2.5, 1.8, 1.2, 3.4];
+    def({ name: 'Attention star', group: 'ring', family: 'node', feel: 'mechanical',
+      note: 'A star whose five lines carry different weights, all leaning towards the top token. Attention, drawn as a star.',
+      svg: pentaChords(27).map(([a, b], k) => line(seg(a, b), W[k], stage(k * .1, 2))).join('') + ringDots({ 0: 6.3 }),
+      particle: DOT, anchors: ringAnchors({ 0: 6.3 }) });
+  }
+
+  // 25 — Ring and asterisk
+  def({ name: 'Ring and asterisk', group: 'ring', family: 'node', feel: 'mechanical',
+    note: 'Five strokes of an asterisk float in the circle of twelve, free of the centre and of the ring.',
+    svg: PENTA.map((a, k) => line(seg(pt(a, 7), pt(a, 27)), 4.6, stage(k * .08, 2))).join('') + ringDots(),
+    particle: DOT, anchors: ringAnchors() });
+
+  // 26 — Round five-arm asterisk
+  def({ name: 'Five-arm asterisk', group: 'asterisk', family: 'star', feel: 'mechanical',
+    note: 'An asterisk with five arms instead of six: round, even, sure of itself.',
+    svg: PENTA.map((a) => line(seg([0, 0], pt(a, 36)), 14, stage(0, 1.4))).join(''),
+    particle: MINI_ASTER, anchors: PENTA.map((a) => pt(a, 30)) });
+
+  // 27 — Cut five-arm asterisk
+  {
+    let svg = '';
+    for (const a of PENTA) {
+      const d = pt(a, 1), n = [-d[1], d[0]], tip = pt(a, 41);
+      svg += fill(rounded([add([0, 0], mul(n, 7.5)), add(tip, mul(n, 7.5)), sub(tip, mul(n, 7.5)), sub([0, 0], mul(n, 7.5))], 2.5));
+    }
+    def({ name: 'Cut asterisk', group: 'asterisk', family: 'star', feel: 'mechanical',
+      note: 'Square-cut ends: the five arms finish on the edges of an invisible pentagon.',
+      svg, particle: MINI_ASTER, anchors: PENTA.map((a) => pt(a, 34)) });
+  }
+
+  // 28 — Split asterisk
+  def({ name: 'Split asterisk', group: 'asterisk', family: 'star', feel: 'mechanical',
+    note: 'Five arms that do not meet. The centre is left open, a small pentagon of air.',
+    svg: PENTA.map((a) => fill(taper(pt(a, 11), pt(a, 43), 9.5, 4))).join(''),
+    particle: MINI_ASTER, anchors: PENTA.map((a) => pt(a, 34)) });
+
+  // 29 — Petal asterisk
+  def({ name: 'Petal asterisk', group: 'asterisk', family: 'star', feel: 'human',
+    note: 'Arms that widen as they leave the centre. Softer, almost a flower, but still clearly five-fold.',
+    svg: PENTA.map((a) => fill(taper([0, 0], pt(a, 33), 6, 15))).join('') + dot([0, 0], 6),
+    particle: MINI_ASTER, anchors: PENTA.map((a) => pt(a, 30)), goo: true });
+
+  // 30 — Wavy pentagram (animated)
+  def({ name: 'Wavy pentagram', group: 'wavy', family: 'star', feel: 'human',
+    note: 'Five lines of a star, each a slow wave. The tips stay put while the lines breathe between them.',
+    frame: (now, E) => pentaChords(41, [0, 3]).map(([a, b], k) =>
+      line(wavy(a, b, (t) => 2.6 * E * Math.sin(Math.PI * t) * Math.sin(TAU * 1.5 * t + now / 520 + k * 1.7)), 4.2, stage(k * .1, 2))).join(''),
+    particle: MINI_STAR, anchors: PENTA.map((a) => pt(a, 41, [0, 3])) });
+
+  // 31 — Wavy asterisk (animated)
+  def({ name: 'Wavy asterisk', group: 'wavy', family: 'star', feel: 'human',
+    note: 'Five strokes anchored in the centre, free at the tips, with waves running outwards like a voice.',
+    frame: (now, E) => PENTA.map((a, k) =>
+      line(wavy(pt(a, 2), pt(a, 42), (t) => 3.4 * E * t * Math.sin(TAU * 1.2 * t - now / 380 + k * 1.3)), 6, stage(0, 1.5))).join(''),
+    particle: MINI_ASTER, anchors: PENTA.map((a) => pt(a, 36)) });
+
+  // 32 — Vibrating strings (animated)
+  {
+    const H = [1, 2, 3, 2, 1], Wf = [170, 230, 140, 200, 260];
+    def({ name: 'Vibrating strings', group: 'wavy', family: 'star', feel: 'mechanical',
+      note: 'A pentagram strung like an instrument: each line vibrates on its own note, a nod to the anthem and to voice.',
+      frame: (now, E) => pentaChords(41, [0, 3]).map(([a, b], k) =>
+        line(wavy(a, b, (t) => 3 * E * Math.sin(Math.PI * t * H[k]) * Math.sin(now / Wf[k] + k)), 3.6, stage(k * .1, 2))).join(''),
+      particle: MINI_STAR, anchors: PENTA.map((a) => pt(a, 41, [0, 3])) });
+  }
+
+  // 33 — Ribbon star (animated)
+  def({ name: 'Ribbon star', group: 'wavy', family: 'star', feel: 'human',
+    note: 'Five ribbons that twist as they wave, catching the light on one side, then the other.',
+    frame: (now, E) => {
+      let svg = '';
+      PENTA.forEach((a, k) => {
+        const A = pt(a, 3), B = pt(a, 43), n = norm([-(B[1] - A[1]), B[0] - A[0]]), L = [], R = [];
+        for (let j = 0; j <= 30; j++) {
+          const t = j / 30;
+          const s = add(mix(A, B, t), mul(n, 2.4 * E * t * Math.sin(TAU * .9 * t - now / 450 + k)));
+          const w = 10 * (.3 + .7 * Math.abs(Math.cos(TAU * .7 * t - now / 600 + k * 1.1))) * (1 - .35 * t) / 2;
+          L.push(add(s, mul(n, w))); R.push(sub(s, mul(n, w)));
+        }
+        svg += fill('M' + [...L, ...R.reverse()].map(P).join('L') + 'Z');
+      });
+      return svg + dot([0, 0], 5);
+    },
+    particle: MINI_ASTER, anchors: PENTA.map((a) => pt(a, 36)), goo: true });
+
+  // 34 — Wide gaze
+  {
+    const r = 48.75, eye = `M-42 0A${r} ${r} 0 0 1 42 0A${r} ${r} 0 0 1 -42 0Z`;
+    def({ name: 'Wide gaze', group: 'europe', family: 'star', feel: 'mechanical',
+      note: 'Europa may come from the Greek eurys + ops, "wide gaze". An open eye with a star for a pupil, never touching.',
+      svg: line(eye, 5) + fill(rounded(starPts(15, 6.3, [0, 1]), 1.2)),
+      particle: MINI_STAR, anchors: [[-42, 0], [0, -24], [42, 0], [0, 24], ...PENTA.map((a) => pt(a, 12, [0, 1]))] });
+  }
+
+  // 35 — Gateway
+  def({ name: 'Gateway', group: 'europe', family: 'star', feel: 'mechanical',
+    note: 'Euro banknotes show windows and gateways for openness. An open arch, and a star seen through it.',
+    svg: line('M-25 40L-25 -5A25 25 0 0 1 25 -5L25 40', 6.5) + fill(rounded(starPts(12.5, 5.2, [0, -3]), 1)),
+    particle: MINI_STAR, anchors: [[-25, 40], [-25, -5], [0, -30], [25, -5], [25, 40], [0, -3, 1.4]] });
+
+  // 36 — Bridge
+  {
+    const feet = [-42, -14, 14, 42];
+    def({ name: 'Bridge', group: 'europe', family: 'node', feel: 'mechanical',
+      note: 'The other banknote motif: bridges, for connection between peoples. Here the pillars are nodes.',
+      svg: line('M-44 -16L44 -16', 4.5) + line('M-42 18A14 24 0 0 1 -14 18A14 24 0 0 1 14 18A14 24 0 0 1 42 18', 4.5, stage(.2, 1.6)) +
+        feet.map((x) => dot([x, 28], 4.6)).join(''),
+      particle: DOT, anchors: [...feet.map((x) => [x, 28, 1.05]), [-44, -16], [44, -16], [-28, -6], [0, -6], [28, -6]] });
+  }
+
+  // 37 — Twelve letters
+  {
+    const letters = ['Ä', 'Ω', 'Ł', 'É', 'Ж', 'Ø', 'Ñ', 'ß', 'Ő', 'Ç', 'Ž', 'Å'];
+    const txt = (ch, p = [0, 0], cls = '') => `<text x="${f(p[0])}" y="${f(p[1])}" font-size="13" font-weight="600" text-anchor="middle" dominant-baseline="central" font-family="ui-sans-serif, system-ui, sans-serif" fill="currentColor" ${cls}>${ch}</text>`;
+    const pts = [...Array(12).keys()].map((i) => pt(i * 30, 38));
+    def({ name: 'Twelve letters', group: 'europe', family: 'star', feel: 'human', identity: true,
+      note: 'The ring of stars as a ring of letters from Latin, Greek and Cyrillic: twenty-four languages, one circle.',
+      svg: letters.map((ch, i) => txt(ch, pts[i], 'class="oe-f"')).join('') + fill(rounded(starPts(13, 5.4), 1.1)),
+      particle: letters.map((ch) => txt(ch)), anchors: pts });
+  }
+
+  // 38 — Epsilon
+  def({ name: 'Epsilon', group: 'europe', family: 'star', feel: 'human',
+    note: 'The euro sign was drawn from the Greek epsilon. In machine learning, ε is the small step that learns. A star sits in its mouth.',
+    svg: line('M22 -27C8 -40 -28 -36 -26 -16C-25 -6 -14 -2 -2 -2C-16 -2 -31 4 -30 18C-29 38 6 42 26 26', 7) +
+      fill(rounded(starPts(9.5, 4, [17, -1]), .9)),
+    particle: MINI_STAR, anchors: [[22, -27], [-26, -16], [-2, -2], [-30, 18], [26, 26], [17, -1, 1.1]] });
+
+  // 39 — United in diversity
+  {
+    const shapes = [
+      `<circle r="4.3" fill="currentColor"/>`,
+      `<path d="${rounded(starPts(5.8, 2.5), .5)}" fill="currentColor"/>`,
+      `<rect x="-3.6" y="-3.6" width="7.2" height="7.2" rx="1" fill="currentColor"/>`,
+      `<path d="${rounded([[0, -4.8], [4.6, 3.6], [-4.6, 3.6]], .8)}" fill="currentColor"/>`,
+      `<circle r="3.4" fill="none" stroke="currentColor" stroke-width="2"/>`,
+      `<rect x="-4.8" y="-1.8" width="9.6" height="3.6" rx="1.8" fill="currentColor"/>`,
+      `<path d="M-4.4 0H4.4M0 -4.4V4.4" ${stroke(2.6)}/>`,
+      `<path d="${rounded([[0, -5], [4.4, 0], [0, 5], [-4.4, 0]], .7)}" fill="currentColor"/>`,
+      MINI_ASTER.replace(/stroke-width="3.4"/g, 'stroke-width="2.4"').replace(/L(-?[\d.]+) (-?[\d.]+)/g, (m, x, y) => `L${f(x * .7)} ${f(y * .7)}`),
+      `<path d="M-4.6 1.6A4.6 4.6 0 0 1 4.6 1.6Z" fill="currentColor"/>`,
+      `<rect x="-1.8" y="-5" width="3.6" height="10" rx="1.8" fill="currentColor"/>`,
+      `<path d="M-3.6 -3.6L3.6 3.6M3.6 -3.6L-3.6 3.6" ${stroke(2.4)}/>`,
+    ];
+    const pts = [...Array(12).keys()].map((i) => pt(i * 30, 38));
+    def({ name: 'United in diversity', group: 'europe', family: 'star', feel: 'human', identity: true,
+      note: 'The EU motto, in varietate concordia: twelve different marks, one circle.',
+      svg: shapes.map((s, i) => `<g transform="translate(${P(pts[i])}) scale(1.25)" class="oe-f">${s}</g>`).join(''),
+      particle: shapes, anchors: pts.map((p) => [...p, 1.25]) });
+  }
+
+  // 40 — Twelve carets
+  {
+    const caret = (p = [0, 0], cls = '') => `<rect x="${f(p[0] - 2.2)}" y="${f(p[1] - 6.5)}" width="4.4" height="13" rx="2.2" fill="currentColor" ${cls}/>`;
+    const pts = [...Array(12).keys()].map((i) => pt(i * 30, 38));
+    def({ name: 'Twelve carets', group: 'europe', family: 'star', feel: 'mechanical',
+      note: 'On the flag the stars stay upright as the circle turns. Here they are twelve upright text cursors, waiting to write.',
+      svg: pts.map((p) => caret(p, 'class="oe-f"')).join(''), particle: caret(), anchors: pts });
+  }
+
   LOGOS.forEach((L, i) => {
+    L.group = L.group || L.family;
+    if (L.frame) L.svg = L.frame(0, 1);
     L.n = i + 1;
     L.anchors = L.anchors.map((a) => [a[0], a[1], a[2] ?? 1, a[3] ?? 0]);
     L.sorted = L.anchors.slice().sort((a, b) => angOf(a) - angOf(b));
@@ -458,7 +667,7 @@
       const rel = [...Array(12).keys()].map((i) => mod(i * TAU / 12 + this.theta, TAU));
       const idx = [...Array(12).keys()].sort((a, b) => rel[a] - rel[b]);
       this.order = []; this.assign = [];
-      idx.forEach((i, o) => { this.order[i] = o; this.assign[i] = lg.sorted[Math.floor(o * n / 12)]; });
+      idx.forEach((i, o) => { this.order[i] = o; this.assign[i] = lg.identity ? lg.anchors[i] : lg.sorted[Math.floor(o * n / 12)]; });
     }
     destroy() { marks.delete(this); }
 
@@ -467,7 +676,7 @@
       if (lg !== this._lg) {
         this._lg = lg;
         this.mk.innerHTML = lg.svg;
-        this.parts.forEach((g) => { g.innerHTML = lg.particle; });
+        this.parts.forEach((g, i) => { g.innerHTML = Array.isArray(lg.particle) ? lg.particle[i] : lg.particle; });
         this.plan();
         this._idle = false;
       }
@@ -479,7 +688,7 @@
         }
       }
       const ph = this.phase, u = this.u, human = this.human;
-      if (ph === 'idle' && this._idle) return;
+      if (ph === 'idle' && this._idle && !lg.frame) return;   // animated marks keep moving at rest
 
       const p = ph === 'idle' ? 0 : ph === 'think' ? 1 : ph === 'open' ? u : 1 - u, q = 1 - p;
       const wave = ph === 'think' ? 1 : ph === 'open' ? u : ph === 'close' ? clamp(1 - u * 3) : 0;
@@ -494,6 +703,8 @@
       this.mk.style.setProperty('--draw', drawT.toFixed(3));
       this.mk.setAttribute('transform', `scale(${ms.toFixed(4)})`);
       this.mk.style.display = fillT <= 0 && drawT <= 0 ? 'none' : '';
+      // Animated marks get more agitated as they dissolve into thought.
+      if (lg.frame && this.mk.style.display !== 'none') this.mk.innerHTML = lg.frame(now, 1 + 2.5 * (1 - clamp((q - .4) / .6)));
 
       // The ring: twelve particles travelling between the EU circle and the mark's anchors.
       const pos = [];
