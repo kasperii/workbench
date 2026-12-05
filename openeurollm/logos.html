@@ -27,8 +27,10 @@
   }
   button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 
-  h2 { max-width: 1280px; margin: 28px auto 0; padding: 0 28px; font-size: 12px; font-weight: 600;
+  h2 { max-width: 1280px; margin: 36px auto 0; padding: 0 28px; font-size: 12px; font-weight: 600;
     letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .intro { max-width: 1280px; margin: 4px auto 0; padding: 0 28px; color: var(--muted); }
+  .intro p { margin: 0; max-width: 720px; }
   .grid { max-width: 1280px; margin: 0 auto; padding: 12px 28px 8px;
     display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
 
@@ -37,7 +39,7 @@
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .num { font-variant-numeric: tabular-nums; font-weight: 600; }
   .name { font-weight: 500; flex: 1; }
-  .tag { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .tag { font-size: 11px; color: var(--muted); text-align: right; }
   .stage { height: 170px; display: grid; place-items: center; cursor: pointer; border-radius: 12px; }
   .stage:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); }
   .big { width: 132px; height: 132px; color: var(--logo); }
@@ -55,8 +57,8 @@
 <body>
 <header>
   <div>
-    <h1>OpenEuroLLM · twenty marks</h1>
-    <p>1–10 hint at the star, 11–20 lean towards language-model networks. Click a mark to watch it think: it opens into the EU ring of twelve, then the ring resolves back into the mark. Hand-made marks move like liquid; mechanical ones assemble and draw themselves in.</p>
+    <h1>OpenEuroLLM · marks</h1>
+    <p>Round 2 (21–40) is on top, round 1 (1–20) below. Click a mark to watch it think: it opens into the EU ring of twelve, then the ring resolves back into the mark. Hand-made marks move like liquid; mechanical ones assemble and draw themselves in.</p>
   </div>
   <div class="controls">
     <button id="all">Think: all</button>
@@ -64,15 +66,34 @@
   </div>
 </header>
 
-<h2>Star · 1–10</h2>
-<div class="grid" id="g-star"></div>
-<h2>Nodes · 11–20</h2>
-<div class="grid" id="g-node"></div>
+<main id="sections"></main>
 <footer>Small sizes: 16, 24 and 40 px, then the mark gold on EU blue and black on white.</footer>
 
 <script src="logos.js"></script>
 <script>
 const marks = [];
+const SECTIONS = [
+  ['ring', 'Round 2 · Ring of twelve, star inside', 'The circle of twelve with a star drawn in lines inside it. The dots never touch the lines.'],
+  ['asterisk', 'Round 2 · Five-armed asterisk', 'An asterisk with five arms instead of a star: four ways to handle the arms and the centre.'],
+  ['wavy', 'Round 2 · Wavy five-line star', 'Five lines that never sit still. They wave gently at rest and get more agitated as the model starts thinking.'],
+  ['europe', 'Round 2 · Other European hints', 'Banknote gateways and bridges, the meaning of the name Europa, three alphabets, the euro’s epsilon, the motto, and the upright stars of the flag.'],
+  ['star', 'Round 1 · Star', ''],
+  ['node', 'Round 1 · Nodes', ''],
+];
+const grids = {};
+for (const [key, title, intro] of SECTIONS) {
+  const ids = OE.LOGOS.filter((L) => L.group === key).map((L) => L.n);
+  const h = document.createElement('h2');
+  h.textContent = `${title} · ${ids[0]}–${ids[ids.length - 1]}`;
+  document.getElementById('sections').appendChild(h);
+  if (intro) {
+    const d = document.createElement('div'); d.className = 'intro'; d.innerHTML = `<p>${intro}</p>`;
+    document.getElementById('sections').appendChild(d);
+  }
+  const g = document.createElement('div'); g.className = 'grid';
+  document.getElementById('sections').appendChild(g);
+  grids[key] = g;
+}
 function play(m) {
   clearTimeout(m._t);
   m.think();
@@ -83,7 +104,7 @@ OE.LOGOS.forEach((L, i) => {
   card.className = 'card';
   card.innerHTML = `
     <div class="top"><span class="num">${String(L.n).padStart(2, '0')}</span><span class="name">${L.name}</span>
-      <span class="tag">${L.family === 'star' ? 'Star' : 'Node'} · ${L.feel === 'human' ? 'Human' : 'Mechanical'}</span></div>
+      <span class="tag">${L.feel === 'human' ? 'Human' : 'Mechanical'}${L.frame ? ' · Animated' : ''}</span></div>
     <div class="stage" title="Click to think"><div class="big"></div></div>
     <p class="note">${L.note}</p>
     <div class="sizes">
@@ -94,7 +115,7 @@ OE.LOGOS.forEach((L, i) => {
       <div class="chip ink" style="width:44px;height:44px"><div style="width:28px;height:28px">${OE.svg(i)}</div></div>
       <a href="./?logo=${L.n}">In chat →</a>
     </div>`;
-  document.getElementById(L.family === 'star' ? 'g-star' : 'g-node').appendChild(card);
+  grids[L.group].appendChild(card);
   const m = new OE.Mark(card.querySelector('.big'), i);
   marks.push(m);
   card.querySelector('.stage').addEventListener('click', () => play(m));
