@@ -136,7 +136,7 @@
 <body class="empty">
 
 <header>
-  <div id="brand" title="Click: next mark · Shift-click: previous · ←/→ · Space: think"></div>
+  <div id="brand" title="Click: next mark · Shift-click: previous · ←/→ · Space: think · R: ring of stars on/off"></div>
   <div id="toast"></div>
 </header>
 
@@ -161,6 +161,8 @@ const params = new URLSearchParams(location.search);
 // The remembered choice resets whenever new marks are added, so a new round opens with its own mark.
 const KEY = 'oellm-mark-' + OE.LOGOS.length;
 OE.setCurrent((+(params.get('logo') || localStorage.getItem(KEY) || OE.DEFAULT)) - 1);
+// Each mark's own thinking motion, or the ring of stars for all (?think=ring, the sheet's switch, or the R key).
+OE.setThinkMode(params.get('think') || localStorage.getItem('oellm-think') || 'own');
 
 const brand = new OE.Mark(document.getElementById('brand'));
 const toast = document.getElementById('toast');
@@ -173,7 +175,7 @@ function demo() {
   if (busy) return;
   clearTimeout(demoT);
   brand.think();
-  demoT = setTimeout(() => brand.settle(), 2200);
+  demoT = setTimeout(() => brand.settle(), 2800);
 }
 // Show the mark at rest first; start thinking after 1.5 s.
 function delayedDemo() {
@@ -186,7 +188,7 @@ function setMark(i) {
   OE.setCurrent(i);
   const L = OE.LOGOS[OE.current];
   localStorage.setItem(KEY, L.n);
-  showToast(`${String(L.n).padStart(2, '0')} · ${L.name}`);
+  showToast(`${String(L.n).padStart(2, '0')} · ${L.name} · thinks: ${OE.thinkMode === 'ring' ? 'ring of stars' : L.motionLabel}`);
   delayedDemo();
 }
 if (params.get('logo')) delayedDemo();   // arriving from the sheet's "In chat" link
@@ -196,6 +198,12 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight') { e.preventDefault(); setMark(OE.current + 1); }
   if (e.key === 'ArrowLeft') { e.preventDefault(); setMark(OE.current - 1); }
   if (e.key === ' ' && e.target !== input) { e.preventDefault(); demo(); }
+  if ((e.key === 'r' || e.key === 'R') && e.target !== input) {
+    OE.setThinkMode(OE.thinkMode === 'ring' ? 'own' : 'ring');
+    localStorage.setItem('oellm-think', OE.thinkMode);
+    showToast(OE.thinkMode === 'ring' ? 'Thinking: ring of stars for every mark' : 'Thinking: each mark’s own motion');
+    delayedDemo();
+  }
 });
 
 const thread = document.getElementById('thread');
