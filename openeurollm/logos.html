@@ -59,7 +59,7 @@
 <header>
   <div>
     <h1>OpenEuroLLM · marks</h1>
-    <p>Newest first: round 6 (57–61, oe), round 5 (51–56, your drawings), round 4 (45–50), round 3 (41–44), round 2 (21–40), then round 1 (1–20). Click a mark to watch it think: it opens into the EU ring of twelve, then the ring resolves back into the mark. Hand-made marks move like liquid; mechanical ones assemble and draw themselves in.</p>
+    <p><span id="intro"></span> Click a mark to watch it think: it opens into the EU ring of twelve, then the ring resolves back into the mark. Hand-made marks move like liquid; mechanical ones assemble and draw themselves in.</p>
   </div>
   <div class="controls">
     <button id="all">Think: all</button>
@@ -70,21 +70,11 @@
 <main id="sections"></main>
 <footer>Small sizes: 16, 24 and 40 px, then the mark gold on EU blue and black on white.</footer>
 
-<script src="logos.js"></script>
+<script>document.write('<script src="logos.js?v=' + Date.now() + '"><\/script>');</script>
 <script>
 const marks = [];
-const SECTIONS = [
-  ['oe', 'Round 6 · oe', 'Your o and e for Open Euro, joined the way the European letter œ joins them: traced from your drawing, smoothed into one line, built geometrically, set in type, and once without the ring at rest.'],
-  ['hand', 'Round 5 · Your drawings', 'Your running star and knowledge tree, traced, then varied: a single line weight, a version that moves, the tree inside the ring of twelve, and a bolder tree for small sizes.'],
-  ['letters', 'Round 4 · Twelve dots, changing character', 'The ring of twelve dots is the logo. The character inside changes between the 24 official EU languages: with every answer, and slowly at rest. While thinking it flicks through them all.'],
-  ['tree', 'Round 3 · Upright node tree', 'A node structure that stands up like a tree: root at the bottom, growth drawn upwards. The lines never touch the nodes.'],
-  ['ring', 'Round 2 · Ring of twelve, star inside', 'The circle of twelve with a star drawn in lines inside it. The dots never touch the lines.'],
-  ['asterisk', 'Round 2 · Five-armed asterisk', 'An asterisk with five arms instead of a star: four ways to handle the arms and the centre.'],
-  ['wavy', 'Round 2 · Wavy five-line star', 'Five lines that never sit still. They wave gently at rest and get more agitated as the model starts thinking.'],
-  ['europe', 'Round 2 · Other European hints', 'Banknote gateways and bridges, the meaning of the name Europa, three alphabets, the euro’s epsilon, the motto, and the upright stars of the flag.'],
-  ['star', 'Round 1 · Star', ''],
-  ['node', 'Round 1 · Nodes', ''],
-];
+const SECTIONS = OE.SECTIONS;
+document.getElementById('intro').textContent = OE.INTRO;
 const grids = {};
 for (const [key, title, intro] of SECTIONS) {
   const ids = OE.LOGOS.filter((L) => L.group === key).map((L) => L.n);

@@ -154,11 +154,13 @@
   </div>
 </main>
 
-<script src="logos.js"></script>
+<script>document.write('<script src="logos.js?v=' + Date.now() + '"><\/script>');</script>
 <script>
 /* Chat mockup around the twenty candidate marks (logos.js). */
 const params = new URLSearchParams(location.search);
-OE.setCurrent((+(params.get('logo') || localStorage.getItem('oellm-mark') || 57)) - 1);
+// The remembered choice resets whenever new marks are added, so a new round opens with its own mark.
+const KEY = 'oellm-mark-' + OE.LOGOS.length;
+OE.setCurrent((+(params.get('logo') || localStorage.getItem(KEY) || OE.DEFAULT)) - 1);
 
 const brand = new OE.Mark(document.getElementById('brand'));
 const toast = document.getElementById('toast');
@@ -183,7 +185,7 @@ function delayedDemo() {
 function setMark(i) {
   OE.setCurrent(i);
   const L = OE.LOGOS[OE.current];
-  localStorage.setItem('oellm-mark', L.n);
+  localStorage.setItem(KEY, L.n);
   showToast(`${String(L.n).padStart(2, '0')} · ${L.name}`);
   delayedDemo();
 }
