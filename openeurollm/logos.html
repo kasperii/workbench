@@ -59,9 +59,11 @@
 <header>
   <div>
     <h1>OpenEuroLLM · marks</h1>
-    <p><span id="intro"></span> Click a mark to watch it think: it opens into the EU ring of twelve, then the ring resolves back into the mark. Hand-made marks move like liquid; mechanical ones assemble and draw themselves in.</p>
+    <p><span id="intro"></span> Click a mark to watch it think. Each mark now thinks with a motion of its own (blobbing, writing, signalling, ticking); switch to <b>Ring of stars</b> to see the earlier version, where every mark opens into the EU ring of twelve. The switch applies to the chat too.</p>
   </div>
   <div class="controls">
+    <button id="own" aria-pressed="true">Own motion</button>
+    <button id="ring">Ring of stars</button>
     <button id="all">Think: all</button>
     <a href="./">Chat mockup →</a>
   </div>
@@ -92,14 +94,14 @@ for (const [key, title, intro] of SECTIONS) {
 function play(m) {
   clearTimeout(m._t);
   m.think();
-  m._t = setTimeout(() => m.settle(), 2300);
+  m._t = setTimeout(() => m.settle(), 3000);
 }
 OE.LOGOS.forEach((L, i) => {
   const card = document.createElement('article');
   card.className = 'card';
   card.innerHTML = `
     <div class="top"><span class="num">${String(L.n).padStart(2, '0')}</span><span class="name">${L.name}</span>
-      <span class="tag">${L.feel === 'human' ? 'Human' : 'Mechanical'}${L.frame ? ' · Animated' : ''}</span></div>
+      <span class="tag">${L.feel === 'human' ? 'Human' : 'Mechanical'}${L.frame ? ' · Animated' : ''} · <span class="thinks" data-label="${L.motionLabel}"></span></span></div>
     <div class="stage" title="Click to think"><div class="big"></div></div>
     ${L.group === 'letters' ? '<div class="cap"></div>' : ''}
     <p class="note">${L.note}</p>
@@ -118,6 +120,19 @@ OE.LOGOS.forEach((L, i) => {
   m.capEl = card.querySelector('.cap');
 });
 (function caps() { marks.forEach((m) => { if (m.capEl && m.capEl.textContent !== (m.caption || '')) m.capEl.textContent = m.caption || ''; }); requestAnimationFrame(caps); })();
+// How marks think: each with its own motion, or every one opening into the ring of stars (shared with the chat).
+function setThink(mode) {
+  OE.setThinkMode(mode);
+  localStorage.setItem('oellm-think', OE.thinkMode);
+  document.getElementById('own').setAttribute('aria-pressed', OE.thinkMode === 'own');
+  document.getElementById('ring').setAttribute('aria-pressed', OE.thinkMode === 'ring');
+  document.querySelectorAll('.thinks').forEach((el) => {
+    el.textContent = OE.thinkMode === 'ring' || el.dataset.label === 'ring of stars' ? 'thinks: ring of stars' : `thinks: ${el.dataset.label}`;
+  });
+}
+setThink(localStorage.getItem('oellm-think') || 'own');
+document.getElementById('own').addEventListener('click', () => setThink('own'));
+document.getElementById('ring').addEventListener('click', () => setThink('ring'));
 document.getElementById('all').addEventListener('click', () => marks.forEach((m, i) => setTimeout(() => play(m), i * 60)));
 </script>
 </body>

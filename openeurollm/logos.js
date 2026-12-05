@@ -692,7 +692,14 @@
   // Slide-and-fade from the previous glyph to the current one.
   const slide = (prev, cur, k, o) => (k < 1 ? glyph(prev, { ...o, op: 1 - k, y: (o.y || 0) - k * 6 }) : '') + glyph(cur, { ...o, op: k, y: (o.y || 0) + (1 - k) * 6 });
   const flicker = (col, o) => (now) => glyph(LANGS[Math.floor(now / 110) % LANGS.length][col], o);
-  const langTile = (o) => ({ group: 'letters', family: 'star', particle: DOT, anchors: ringAnchors(), ...o });
+  // Thinking in place: the ring pulses round and the character flicks through languages.
+  const ringPulse = (now, k, pts = R12) => pts.map((p, i) => {
+    const w = (.5 + .5 * Math.sin(TAU * (now / 1500 - i / 12))) ** 2;
+    return `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(4.3 * (1 + .35 * k * w))}" fill="currentColor" opacity="${f(1 - .45 * k * (1 - w))}"/>`;
+  }).join('');
+  const langTile = (o) => ({ group: 'letters', family: 'star', particle: DOT, anchors: ringAnchors(),
+    ownFrame: (now, k, inst) => ringPulse(now, k) +
+      `<g opacity="${f(1 - k)}">${o.frame(now, 1, inst).replace(ring12, '')}</g><g opacity="${f(k)}">${o.thinkGlyph(now)}</g>`, ...o });
 
   // 45 — Twelve and one
   def(langTile({ name: 'Twelve and one', feel: 'mechanical',
@@ -747,7 +754,9 @@
       return R12.slice(1).map((p) => dot(p, 4.3)).join('') +
         `<g class="oe-f">${slide(LANGS[prev][0], LANGS[cur][0], k, { size: 17, weight: 700, y: -40 })}</g>`;
     },
-    thinkGlyph: () => '' }));
+    thinkGlyph: () => '',
+    ownFrame: (now, k) => ringPulse(now, k, R12.slice(1)) +
+      `<g class="oe-f">${glyph(LANGS[Math.floor(now / 160) % LANGS.length][0], { size: 17, weight: 700, y: -40 })}</g>` }));
 
   // The accents that make each language its own, as geometry: strokes (with their own weight) and dots.
   const ACCENTS = [
@@ -980,7 +989,7 @@
 
   // 62 — All accents
   def({ name: 'All accents', group: 'accents', family: 'star', feel: 'human', ...turning(ACCENT_CARDS),
-    note: 'What you asked: all fourteen accents from 50 on one centre, in a hairline so each stays visible. It becomes a scribble, every language talking at once. While it thinks, the stack comes apart and turns through them one by one.',
+    note: 'What you asked: all fourteen accents from 50 on one centre, in a hairline so each stays visible. It becomes a scribble, every language talking at once. While it thinks, the accents drift apart and come back together.',
     svg: ringDots() + stack(1.6, .3), particle: DOT, anchors: ringAnchors() });
 
   // 63 — Accent rosette
@@ -1003,7 +1012,7 @@
   {
     const A6 = [0, 60, 120, 180, 240, 300];
     def({ name: 'Twelve into six', group: 'accents', family: 'star', feel: 'human', goo: true, ...turning(ACCENT_CARDS),
-      note: 'A six-armed soft asterisk with no ring at rest. The twelve stars are two per arm: when thinking ends they pair up and melt into teardrops.',
+      note: 'A six-armed soft asterisk with no ring at rest. While it thinks the arms pull in and swell out like liquid. With the ring of stars on, the twelve stars are two per arm and melt back into teardrops.',
       svg: softAster(6, 30, 2.6, 14), particle: DOT,
       anchors: A6.flatMap((a) => [[...pt(a, 13), .85], [...pt(a, 30), 1.55]]) });
   }
@@ -1012,6 +1021,240 @@
   def({ name: 'Soft asterisk, letters', group: 'accents', family: 'star', feel: 'human', ...turning(LETTER_CARDS),
     note: 'The soft asterisk with gently curved arms, as if already turning. While it thinks it flips through a letter from each of the 24 languages.',
     svg: ringDots() + softAster(5, 25, 3, 11, 0, 4), particle: DOT, anchors: ringAnchors() });
+
+  /* ================================================================ *
+   * Thinking in place: every mark gets a motion of its own, instead  *
+   * of always opening into the ring of stars.                        *
+   * ================================================================ */
+  // Which parts of a mark a motion acts on. Parts are the mark's shapes, found when it first thinks.
+  const SEL = {
+    all: () => true, ring: (p) => p.ring, core: (p) => !p.ring, dots: (p) => p.dot, lines: (p) => p.line,
+    fills: (p) => !p.dot && !p.line,
+  };
+  const DEFAULT_ON = { write: 'lines', signal: 'lines', chords: 'dots' };
+  // Where in a travelling wave a part sits: by its angle round the centre, left to right, bottom to top…
+  const phaseOf = (p, i, n, by) => by === 'angle' ? p.ang / 360 : by === 'x' ? (p.mc[0] + 50) / 100
+    : by === 'y' ? (50 - p.mc[1]) / 100 : by === 'diag' ? (p.mc[0] - p.mc[1] + 100) / 200
+    : by === 'random' ? rnd(p.i, 3) : by === 'd0' ? p.d0 : by === 'none' ? 0 : i / n;
+  const around = (c, tf) => `translate(${f(c[0])} ${f(c[1])}) ${tf} translate(${f(-c[0])} ${f(-c[1])})`;
+  // Turning about the centre, coming to rest on one of the mark's symmetries when thinking ends.
+  function rotateTo(o, x, raw) {
+    const st = x.st, sym = o.sym || 360;
+    let A;
+    if (x.ph === 'close') {
+      if (st.from === undefined) { st.from = st.A || 0; st.to = Math.ceil(st.from / sym - .001) * sym; }
+      A = lerp(st.from, st.to, ease(x.u));
+    } else { A = raw(st); st.from = undefined; }
+    st.A = A;
+    const tf = `rotate(${f(A)})`;
+    if ((o.on || 'all') === 'all') x.whole.push(tf); else x.parts.forEach((p) => p.outer.push(tf));
+  }
+
+  const BEHAVE = {
+    // Each part swells and brightens as a wave passes over it.
+    pulse(o, x) {
+      const { amp = .35, per = 1500, by = 'angle', fade = .45 } = o;
+      x.parts.forEach((p, i) => {
+        const w = (.5 + .5 * Math.sin(TAU * (x.t / per - phaseOf(p, i, x.parts.length, by)))) ** 2;
+        p.inner.push(around(p.c, `scale(${f(1 + amp * x.k * w)})`));
+        p.op *= 1 - fade * x.k * (1 - w);
+      });
+    },
+    // Parts push out from the centre and back, one after another.
+    radiate(o, x) {
+      const { amp = 4, per = 1400, by = 'angle' } = o;
+      x.parts.forEach((p, i) => {
+        const r = Math.hypot(...p.mc);
+        if (r < 1) return;
+        const d = amp * x.k * (.5 - .5 * Math.cos(TAU * (x.t / per - phaseOf(p, i, x.parts.length, by)))) / r;
+        p.outer.push(`translate(${f(p.mc[0] * d)} ${f(p.mc[1] * d)})`);
+      });
+    },
+    // Parts drift loosely, each on its own slow orbit.
+    float(o, x) {
+      const { amp = 2.5, per = 2600 } = o;
+      x.parts.forEach((p) => {
+        const a = TAU * x.t / (per * (1 + .4 * rnd(p.i, 1))) + TAU * rnd(p.i, 2);
+        const b = TAU * x.t / (per * (1 + .4 * rnd(p.i, 4))) + TAU * rnd(p.i, 5);
+        p.outer.push(`translate(${f(amp * x.k * Math.sin(a))} ${f(amp * x.k * Math.cos(b))})`);
+      });
+    },
+    // The whole mark moves in a small figure of eight, like a hand writing.
+    drift(o, x) {
+      const { amp = 2.5, per = 1000 } = o, a = TAU * x.t / per;
+      x.whole.push(`translate(${f(amp * x.k * Math.sin(a))} ${f(amp * .6 * x.k * Math.sin(2 * a))})`);
+    },
+    spin(o, x) { rotateTo(o, x, (st) => (st.a = (st.a || 0) + (o.speed || 180) * x.k * x.dt / 1000)); },
+    tick(o, x) { rotateTo(o, x, () => { const T = x.t / (o.per || 700); return (Math.floor(T) + outBack(clamp((T % 1) / .4))) * (o.sym || 72); }); },
+    // Rocking about a pivot (a tree in the wind, a compass needle).
+    rock(o, x) {
+      const { amp = 8, per = 1800, pivot = [0, 0], on = 'all', irregular = false } = o, s = TAU * x.t / per;
+      const a = amp * x.k * (irregular ? .7 * Math.sin(s) + .3 * Math.sin(2.7 * s + 1) : Math.sin(s));
+      const tf = `rotate(${f(a)} ${f(pivot[0])} ${f(pivot[1])})`;
+      if (on === 'all') x.whole.push(tf); else x.parts.forEach((p) => p.outer.push(tf));
+    },
+    // Each part turns a little on its own centre.
+    twist(o, x) {
+      const { amp = 25, per = 1500, by = 'index' } = o;
+      x.parts.forEach((p, i) => p.inner.push(`rotate(${f(amp * x.k * Math.sin(TAU * (x.t / per - phaseOf(p, i, x.parts.length, by))))} ${f(p.c[0])} ${f(p.c[1])})`));
+    },
+    // Limbs swinging about a joint, [part, degrees, phase], with a bob: a run cycle.
+    swing(o, x) {
+      const { limbs, pivot, per = 560, bob = 2 } = o, s = TAU * x.t / per;
+      limbs.forEach(([j, amp, ph]) => { const p = x.all[j]; if (p) p.outer.push(`rotate(${f(amp * x.k * Math.sin(s + ph))} ${f(pivot[0])} ${f(pivot[1])})`); });
+      x.whole.push(`translate(0 ${f(-bob * x.k * Math.abs(Math.sin(s)))})`);
+    },
+    // Hops one after another, like a typing indicator.
+    bounce(o, x) {
+      const { amp = 5, per = 1100, lag = .16 } = o;
+      x.parts.forEach((p, i) => { const w = Math.max(0, Math.sin(TAU * (x.t / per - i * lag))); p.outer.push(`translate(0 ${f(-amp * x.k * w * w)})`); });
+    },
+    // Glances: hold still, then a quick move to somewhere new.
+    look(o, x) {
+      const { amp = 7, per = 1100 } = o, T = x.t / per, n = Math.floor(T), fr = T - n;
+      const at = (j) => (j <= 0 ? [0, 0] : [amp * (rnd(j, 8) * 2 - 1), amp * .3 * (rnd(j, 9) * 2 - 1)]);
+      const q = mix(at(n), at(n + 1), ease(clamp((fr - .78) / .22)));
+      x.parts.forEach((p) => p.outer.push(`translate(${f(q[0] * x.k)} ${f(q[1] * x.k)})`));
+    },
+    blink(o, x) {
+      const { per = 2600, cy = 0 } = o, fr = (x.t / per) % 1, b = fr > .92 ? Math.sin(Math.PI * (fr - .92) / .08) : 0;
+      x.whole.push(around([0, cy], `scale(1 ${f(1 - .85 * x.k * b)})`));
+    },
+    // Squash and stretch: a jelly wobble, or the bounce of talking.
+    jelly(o, x) {
+      const { amp = .06, per = 900, talk = false } = o, s = TAU * x.t / per;
+      if (talk) {
+        const v = amp * x.k * Math.abs(Math.sin(s)) * (.55 + .45 * Math.sin(s * .37 + 1));
+        x.whole.push(`scale(${f(1 + v * .4)} ${f(1 - v)})`);
+      } else {
+        const v = amp * x.k * Math.sin(s), r = x.t * .05;
+        x.whole.push(`rotate(${f(r)}) scale(${f(1 + v)} ${f(1 - v)}) rotate(${f(-r)})`);
+      }
+    },
+    // Liquid: the outline flows under a slowly circling noise field.
+    melt(o, x) { x.filter = { kind: 'melt', amp: o.amp || 6, freq: o.freq || .035 }; },
+    // Line boil: redrawn by hand nine times a second, like hand-drawn animation.
+    boil(o, x) { x.filter = { kind: 'boil', amp: o.amp || 2.2, freq: o.freq || .09, fps: o.fps || 9 }; },
+    // Arms pull in towards the centre and swell out again, merging like liquid.
+    blob(o, x) {
+      const { amp = .35, per = 1600, by = 'angle' } = o;
+      x.filter = { kind: 'goo' };
+      x.parts.forEach((p, i) => {
+        const w = .5 - .5 * Math.cos(TAU * (x.t / per - phaseOf(p, i, x.parts.length, by)));
+        p.outer.push(`scale(${f(1 - amp * x.k * w)})`);
+      });
+    },
+    // The stroke becomes a length of ink travelling round the letters, writing as it goes.
+    write(o, x) {
+      const { per = 1800, seg = .55, by = 'index', spread = .5 } = o;
+      x.parts.forEach((p, i) => { p.dash = [lerp(1, seg, x.k), x.t / per + phaseOf(p, i, x.parts.length, by) * spread]; });
+    },
+    // Edges dim and pulses run along them, from the root outwards.
+    signal(o, x) {
+      const { per = 1500, by = 'd0', dim = .3, seg = .22 } = o;
+      x.parts.forEach((p, i) => {
+        p.op *= 1 - (1 - dim) * x.k;
+        const T = mod(x.t / per - phaseOf(p, i, x.parts.length, by), 1);
+        p.sig = { k: x.k, at: T * (1 + seg) - seg, seg };
+      });
+    },
+    // Attention: curves flicker between the mark's own dots.
+    chords(o, x) { x.chords = { pts: x.parts.map((p) => p.mc) }; },
+    // The centre turns like a card; on the back, one thing after another.
+    flip(o, x) {
+      const { cards, per = 950 } = o, st = x.st;
+      let face, sx;
+      if (x.ph === 'close') {
+        if (st.from === undefined) { st.from = st.face || 0; st.sx0 = st.sx ?? 1; }
+        if (!st.from) { face = 0; sx = lerp(st.sx0, 1, ease(x.u)); }
+        else if (x.u < .45) { face = st.from; sx = st.sx0 * (1 - x.u / .45); }
+        else { face = 0; sx = Math.sin(Math.PI / 2 * clamp((x.u - .45) / .45)); }
+      } else {
+        st.from = undefined;
+        const T = x.t / per, c = Math.floor(T), fr = T - c;
+        face = c === 0 ? 0 : 1 + (c - 1) % cards.length;
+        sx = c === 0 ? (fr < .8 ? 1 : Math.sin(Math.PI / 2 * (1 - fr) / .2)) : Math.sin(Math.PI / 2 * Math.min(1, fr / .2, (1 - fr) / .2));
+      }
+      st.face = face; st.sx = sx;
+      const s = Math.max(.02, sx);
+      x.parts.forEach((p) => { p.outer.push(`scale(${f(s)} 1)`); if (face) p.op = 0; });
+      x.card = face ? { html: cards[face - 1], sx: s } : null;
+    },
+  };
+
+  // Each mark's thinking motion, with a word or two for the sheet.
+  {
+    const ring = ['pulse', { on: 'ring' }];
+    const RUN = { pivot: RS_BODY, per: 560, limbs: [[0, 5, 0], [1, 14, 0], [2, 10, Math.PI], [3, 18, Math.PI], [4, 18, 0]] };
+    const SERIF_CARDS = LANGS.map(([, l]) => `<g font-style="italic">${glyph(l, { size: 56, weight: 400, family: SERIF, y: -2 })}</g>`);
+    const MOTIONS = {
+      1: ['blobs', [['melt', { amp: 9, freq: .02 }], ['jelly', { amp: .04, per: 1500 }]]],
+      2: ['draws itself', [['write', { per: 1500, seg: .45 }]]],
+      3: ['rays pulse', [['radiate', { amp: 5, per: 1200 }]]],
+      4: ['writes', [['rock', { amp: 7, per: 520 }], ['drift', { amp: 2, per: 1040 }]]],
+      5: ['talks', [['jelly', { amp: .1, per: 300, talk: true }]]],
+      6: ['ink blobs', [['blob', { amp: .4, per: 1500 }]]],
+      7: ['spins', [['spin', { sym: 72, speed: 300 }]]],
+      8: ['shimmers', [['pulse', { by: 'diag', amp: .8, per: 1200, fade: .6 }]]],
+      9: ['circles', [['spin', { sym: 360, speed: 240 }]]],
+      10: ['breathes apart', [['radiate', { amp: 3.5, per: 1600, by: 'none' }]]],
+      11: ['signals', [['signal', { per: 1300, by: 'index' }], ring]],
+      12: ['twinkles', [['pulse', { on: 'dots', by: 'random', amp: .5, per: 1700, fade: .6 }], ['signal', { per: 1600, by: 'index' }]]],
+      13: ['forward pass', [['signal', { per: 1300, by: 'x' }], ['pulse', { on: 'dots', by: 'x', per: 1300 }]]],
+      14: ['grows', [['signal', { per: 1500, by: 'y' }], ['pulse', { on: 'dots', by: 'y', per: 1500 }]]],
+      15: ['flows into one', [['signal', { per: 1200, by: 'random' }], ['pulse', { on: 'dots', by: 'x', per: 1200 }]]],
+      16: ['types', [['bounce', { amp: 6, per: 1100 }]]],
+      17: ['spins', [['spin', { sym: 360, speed: 300 }]]],
+      18: ['scans', [['signal', { per: 1400, by: 'y' }], ['pulse', { on: 'dots', by: 'y', per: 1400 }]]],
+      19: ['unfolds', [['write', { per: 2200, seg: .55 }], ['pulse', { on: 'dots', by: 'index', per: 2200 }]]],
+      20: ['ticks', [['tick', { on: 'core', sym: 30, per: 650 }], ring]],
+      21: ['draws itself', [['write', { per: 1600, seg: .5, spread: .4 }], ring]],
+      22: ['traces', [['write', { per: 1800, seg: .4 }], ring]],
+      23: ['signals', [['signal', { per: 1300, by: 'index' }], ring]],
+      24: ['attends', [['chords', { on: 'ring' }], ['pulse', { on: 'ring', amp: .25 }]]],
+      25: ['ticks', [['tick', { on: 'core', sym: 72, per: 650 }], ring]],
+      26: ['ticks', [['tick', { sym: 72, per: 600 }]]],
+      27: ['pops', [['radiate', { amp: 6.5, per: 1100 }]]],
+      28: ['twists', [['twist', { amp: 24, per: 1300 }]]],
+      29: ['blooms', [['blob', { amp: .32, per: 1600 }]]],
+      30: ['waves harder', []], 31: ['waves harder', []], 32: ['vibrates', []], 33: ['ripples', []],
+      34: ['looks around', [['look', { on: 'fills', amp: 8 }], ['blink', { per: 2600 }]]],
+      35: ['floats', [['bounce', { on: 'fills', amp: 5, per: 1200 }]]],
+      36: ['traffic', [['signal', { per: 1500, by: 'index' }], ['pulse', { on: 'dots', by: 'x', per: 1500 }]]],
+      37: ['turns', [['pulse', { on: 'ring', amp: .3 }], ['spin', { on: 'core', sym: 72, speed: 120 }]]],
+      38: ['writes', [['write', { per: 1700, seg: .55 }], ['twist', { on: 'fills', amp: 36, per: 1700 }]]],
+      39: ['all different', [['twist', { on: 'ring', amp: 35, per: 1400 }], ['pulse', { on: 'ring', amp: .25 }]]],
+      40: ['wave', [['radiate', { amp: 4, per: 1300 }]]],
+      41: ['signals', [['signal', { per: 1400 }], ['pulse', { on: 'dots', by: 'y', per: 1400 }]]],
+      42: ['lights up', [['pulse', { on: 'dots', by: 'random', amp: .5, per: 1400, fade: .7 }]]],
+      43: ['sways', [['rock', { amp: 4, per: 2400, pivot: [0, 44] }], ['float', { on: 'dots', amp: 1 }]]],
+      44: ['decides', [['signal', { per: 1200 }], ['pulse', { on: 'dots', by: 'y', per: 1200 }]]],
+      45: ['flicks through languages', []], 46: ['flicks through languages', []], 47: ['flaps', []],
+      48: ['flicks through languages', []], 49: ['speaks', []], 50: ['flicks through accents', []],
+      51: ['runs', [['swing', RUN]]],
+      52: ['runs', [['swing', RUN]]],
+      53: ['runs harder', []],
+      54: ['grows', [['write', { per: 2400, seg: .6, by: 'd0', spread: 1 }], ['pulse', { on: 'dots', by: 'random', amp: .4 }]]],
+      55: ['knowledge flows', [['signal', { per: 1500 }], ring]],
+      56: ['hand-drawn', [['boil', { amp: 2.4 }], ['pulse', { on: 'dots', by: 'random', amp: .35 }]]],
+      57: ['writes', [['write', { per: 2200, seg: .6 }], ring]],
+      58: ['writes', [['write', { per: 1700, seg: .5 }], ring]],
+      59: ['writes', [['write', { per: 2000, seg: .5 }], ring]],
+      60: ['flips through letters', [['flip', { on: 'core', cards: SERIF_CARDS }], ring]],
+      61: ['ring of stars', 'ring'],
+      62: ['comes apart', [['float', { on: 'core', amp: 4, per: 2200 }], ring]],
+      63: ['compass', [['rock', { on: 'core', amp: 30, per: 1500, irregular: true }], ring]],
+      64: ['ticks', [['tick', { on: 'core', sym: 60, per: 700 }], ring]],
+      65: ['flips through accents', [['flip', { on: 'core', cards: ACCENT_CARDS }], ring]],
+      66: ['blobs', [['blob', { amp: .4, per: 1500 }]]],
+      67: ['flips through letters', [['flip', { on: 'core', cards: LETTER_CARDS }], ring]],
+    };
+    Object.entries(MOTIONS).forEach(([n, [label, list]]) => {
+      const L = LOGOS[n - 1];
+      L.motionLabel = label;
+      if (list === 'ring') L.motion = 'ring'; else L.motions = list;
+    });
+  }
 
   /* ---------- the sheet's sections, newest first ---------- */
   const SECTIONS = [
@@ -1047,7 +1290,7 @@
 
   /* ---------- animated instance ---------- */
   const marks = new Set();
-  let current = 0, uid = 0;
+  let current = 0, uid = 0, thinkMode = 'own';
   const NS = 'http://www.w3.org/2000/svg';
 
   class Mark {
@@ -1058,9 +1301,20 @@
       el.innerHTML = `<svg viewBox="-50 -50 100 100" style="overflow:visible;display:block;width:100%;height:100%">
         <defs><filter id="${fid}" x="-40%" y="-40%" width="180%" height="180%">
           <feGaussianBlur in="SourceGraphic" stdDeviation="2.6"/>
+          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7"/></filter>
+        <filter id="${fid}o" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="0"/>
+          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7"/></filter>
+        <filter id="${fid}m" x="-30%" y="-30%" width="160%" height="160%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="n"/>
+          <feOffset in="n" dx="0" dy="0" result="o"/>
+          <feDisplacementMap in="SourceGraphic" in2="o" scale="0" xChannelSelector="R" yChannelSelector="G"/>
+          <feGaussianBlur stdDeviation="0"/>
           <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7"/></filter></defs>
         <g class="lay"><g class="mk"></g><g class="tc"></g><g class="ch"></g><g class="pt"></g></g></svg>`;
       this.fid = fid;
+      this.ownBlur = el.querySelector(`#${fid}o feGaussianBlur`);
+      [this.turb, this.off, this.disp, this.dblur] = ['feTurbulence', 'feOffset', 'feDisplacementMap', 'feGaussianBlur'].map((t) => el.querySelector(`#${fid}m ${t}`));
       this.lay = el.querySelector('.lay');
       this.mk = el.querySelector('.mk');
       this.tc = el.querySelector('.tc');
@@ -1079,8 +1333,14 @@
     get human() { return this.logo.feel === 'human'; }
     think() {
       if (this.phase === 'open' || this.phase === 'think') return;
+      if (this.phase === 'idle') {
+        // Its own motion, unless the mark asks for the ring of stars or the ring is switched on for all.
+        this.mode = thinkMode === 'ring' || this.logo.motion === 'ring' ? 'ring' : 'own';
+        this.ts = performance.now(); this.st = {};
+        if (this.mode === 'ring') this.clearOwn();
+      }
       const start = this.phase === 'close' ? 1 - this.u : 0;
-      this.phase = 'open'; this.dur = this.human ? 900 : 800;
+      this.phase = 'open'; this.dur = this.mode === 'own' ? 500 : this.human ? 900 : 800;
       this.t0 = performance.now() - start * this.dur;
       this.plan();
     }
@@ -1091,7 +1351,7 @@
         if (this.phase === 'close') return;
         const start = this.phase === 'open' ? 1 - this.u : 0;
         this.turn++;                          // a new answer: marks with changing glyphs move on
-        this.phase = 'close'; this.dur = this.human ? 1600 : 1400;
+        this.phase = 'close'; this.dur = this.mode === 'own' ? 700 : this.human ? 1600 : 1400;
         this.t0 = performance.now() - start * this.dur;
         this.plan();
       });
@@ -1107,9 +1367,124 @@
     // Jump straight back to the resting mark, abandoning any animation in progress.
     reset() {
       this.phase = 'idle'; this.u = 0; this.theta = 0; this._idle = false;
+      this.mode = null; this.clearOwn();
       this.waiters.splice(0).forEach((r) => r());
     }
     destroy() { marks.delete(this); }
+
+    // The mark's shapes, each wrapped in a group so it can move on its own, measured once.
+    ownParts() {
+      if (this.own) return this.own;
+      const inv = this.mk.getCTM() && this.mk.getCTM().inverse();
+      const leaves = [...this.mk.querySelectorAll('path,circle,ellipse,rect,text,line,polygon,polyline')]
+        .filter((el) => !el.closest('defs,mask,clipPath,pattern'));
+      this.own = leaves.map((el, i) => {
+        const g = document.createElementNS(NS, 'g');
+        el.parentNode.insertBefore(g, el); g.appendChild(el);
+        let c = [0, 0], mc = [0, 0], size = 0;
+        try {
+          const b = el.getBBox();
+          c = [b.x + b.width / 2, b.y + b.height / 2]; size = Math.max(b.width, b.height);
+          const q = new DOMPoint(c[0], c[1]).matrixTransform(inv.multiply(el.getCTM()));
+          mc = [q.x, q.y];
+          const own = el.transform && el.transform.baseVal.consolidate();
+          if (own) { const l = new DOMPoint(c[0], c[1]).matrixTransform(own.matrix); c = [l.x, l.y]; }
+        } catch (e) { /* not rendered yet: stays at the centre */ }
+        const d0 = +((el.getAttribute('style') || '').match(/--d0:\s*([\d.]+)/) || [0, 0])[1];
+        return { g, el, i, c, mc, d0, ang: angOf(mc),
+          dot: el.tagName === 'circle' && !el.classList.contains('oe-d') && size < 14,
+          line: el.classList.contains('oe-d'), ring: Math.hypot(...mc) > 28 && size < 18 };
+      });
+      return this.own;
+    }
+    clearOwn() {
+      (this.own || []).forEach((p) => {
+        p.g.removeAttribute('transform');
+        p.el.style.opacity = p.el.style.strokeDasharray = p.el.style.strokeDashoffset = '';
+        if (p.clone) p.clone.style.display = 'none';
+      });
+      this.mk.removeAttribute('filter');
+      this.tc.removeAttribute('transform'); this._card = null;
+      this.chords.forEach((c) => { c.style.display = 'none'; });
+    }
+    drawOwn(now, lg) {
+      const ph = this.phase, u = this.u;
+      if (ph === 'idle' && this._idle && !lg.frame) return;
+      const k = ph === 'think' ? 1 : ph === 'open' ? ease(u) : ph === 'close' ? 1 - ease(u) : 0;
+      const dt = Math.min(50, now - (this.last || now)); this.last = now;
+      this.mk.style.display = '';
+      this.mk.style.setProperty('--fill', 1); this.mk.style.setProperty('--draw', 1);
+      this.parts.forEach((g) => { g.style.display = 'none'; });
+      this.lay.removeAttribute('filter');
+      if (lg.frame) this.mk.innerHTML = k > 0 && lg.ownFrame ? lg.ownFrame(now, k, this) : lg.frame(now, 1 + 2.5 * k, this);
+
+      const all = lg.frame ? [] : this.ownParts();
+      const x = { now, t: now - (this.ts || now), k, ph, u, dt, all, whole: [], filter: null, card: null, chords: null };
+      all.forEach((p) => { p.outer = []; p.inner = []; p.op = 1; p.dash = null; p.sig = null; });
+      if (ph !== 'idle') (lg.motions || []).forEach(([type, o = {}], j) => {
+        x.parts = all.filter(SEL[o.on || DEFAULT_ON[type] || 'all']);
+        x.st = this.st[j] || (this.st[j] = {});
+        BEHAVE[type](o, x);
+      });
+
+      all.forEach((p) => {
+        const tf = [...p.outer, ...p.inner].join(' ');
+        if (tf) p.g.setAttribute('transform', tf); else p.g.removeAttribute('transform');
+        p.el.style.opacity = p.op < 1 ? f(Math.max(0, p.op)) : '';
+        if (p.dash) {
+          p.el.style.strokeDasharray = `${f(p.dash[0])} ${f(1.003 - p.dash[0])}`;
+          p.el.style.strokeDashoffset = f(-mod(p.dash[1], 1));
+        } else p.el.style.strokeDasharray = p.el.style.strokeDashoffset = '';
+        if (p.sig && p.sig.k > .01) {
+          if (!p.clone) {
+            p.clone = p.el.cloneNode(false);
+            p.clone.removeAttribute('class'); p.clone.removeAttribute('style');
+            p.clone.setAttribute('pathLength', '1');
+            p.clone.setAttribute('stroke-width', f(+(p.el.getAttribute('stroke-width') || 3) * 1.25));
+            p.clone.style.strokeDasharray = `${p.sig.seg} 3`;
+            p.g.appendChild(p.clone);
+          }
+          p.clone.style.display = '';
+          p.clone.style.strokeDashoffset = f(-p.sig.at);
+          p.clone.style.opacity = f(p.sig.k);
+        } else if (p.clone) p.clone.style.display = 'none';
+      });
+      this.mk.setAttribute('transform', x.whole.join(' '));
+
+      const fl = k > .01 && x.filter;
+      if (fl && fl.kind === 'goo') {
+        this.ownBlur.setAttribute('stdDeviation', f(2.6 * k));
+        this.mk.setAttribute('filter', `url(#${this.fid}o)`);
+      } else if (fl) {
+        const T = x.t / 1000;
+        this.turb.setAttribute('baseFrequency', fl.freq);
+        this.turb.setAttribute('numOctaves', fl.kind === 'melt' ? 1 : 2);
+        this.turb.setAttribute('seed', fl.kind === 'boil' ? Math.floor(T * fl.fps) % 50 : 3);
+        this.off.setAttribute('dx', fl.kind === 'melt' ? f(9 * Math.cos(T * 2.2)) : 0);
+        this.off.setAttribute('dy', fl.kind === 'melt' ? f(9 * Math.sin(T * 2.2)) : 0);
+        this.disp.setAttribute('scale', f(fl.amp * k));
+        this.dblur.setAttribute('stdDeviation', f((fl.kind === 'melt' ? 1.4 : .6) * k));   // smooths the displaced edge
+        this.mk.setAttribute('filter', `url(#${this.fid}m)`);
+      } else this.mk.removeAttribute('filter');
+
+      if (x.card) {
+        if (this._card !== x.card.html) { this.tc.innerHTML = x.card.html; this._card = x.card.html; }
+        this.tc.style.display = ''; this.tc.style.opacity = 1;
+        this.tc.setAttribute('transform', `scale(${f(x.card.sx)} 1)`);
+      } else this.tc.style.display = 'none';
+
+      for (let j = 0; j < 6; j++) {
+        const el = this.chords[j], pts = x.chords && x.chords.pts, n = pts ? pts.length : 0;
+        if (!n || k <= 0) { el.style.display = 'none'; continue; }
+        const tt = now / 1100 + (j % 2) * .5, slot = Math.floor(tt), fr = tt - slot, jj = j >> 1;
+        const a = Math.floor(rnd(slot * 3 + jj, 11 + j % 2) * n), b = (a + 3 + Math.floor(rnd(slot * 3 + jj, 23 + j % 2) * (n - 5))) % n;
+        el.style.display = '';
+        el.setAttribute('d', `M${P(pts[a])}Q${P(mul(mix(pts[a], pts[b], .5), .3))} ${P(pts[b])}`);
+        el.style.strokeDashoffset = (1 - Math.min(1, fr * 3)).toFixed(3);
+        el.style.opacity = (.6 * Math.sin(Math.PI * fr) * k).toFixed(3);
+      }
+      this._idle = ph === 'idle';
+    }
 
     draw(now) {
       const lg = this.logo;
@@ -1117,6 +1492,7 @@
         this._lg = lg;
         this.glyph = null;
         this.mk.innerHTML = lg.svg;
+        this.own = null; this._card = null;
         this.parts.forEach((g, i) => { g.innerHTML = Array.isArray(lg.particle) ? lg.particle[i] : lg.particle; });
         this.plan();
         this._idle = false;
@@ -1128,6 +1504,7 @@
           else { this.phase = 'idle'; this.waiters.splice(0).forEach((r) => r()); }
         }
       }
+      if (this.mode === 'own') return this.drawOwn(now, lg);
       const ph = this.phase, u = this.u, human = this.human;
       if (ph === 'idle' && this._idle && !lg.frame) return;   // animated marks keep moving at rest
 
@@ -1211,6 +1588,9 @@
     DEFAULT: 65,   // the mark the chat opens with
     get current() { return current; },
     setCurrent(i) { current = mod(i, LOGOS.length); },
+    // 'own': each mark thinks with its own motion; 'ring': every mark opens into the ring of stars.
+    get thinkMode() { return thinkMode; },
+    setThinkMode(m) { thinkMode = m === 'ring' ? 'ring' : 'own'; marks.forEach((mk) => mk.reset()); },
     svg: (i) => `<svg viewBox="-50 -50 100 100" style="overflow:visible;display:block;width:100%;height:100%">${LOGOS[i].svg}</svg>`,
   };
 })(window);
