@@ -135,7 +135,7 @@
 <body class="empty">
 
 <header>
-  <div id="brand" title="Click to switch logo variant"></div>
+  <div id="brand" title="Click: next animation · Shift-click: previous · ←/→ · 1/2/3: logo shape · Space: replay"></div>
   <div id="toast"></div>
 </header>
 
@@ -154,192 +154,535 @@
 </main>
 
 <script>
-/* ------------------------------------------------------------------ *
- * Logo shapes — all drawn in a 100×100 box centred on (0,0).         *
- * ------------------------------------------------------------------ */
+/* =================================================================== *
+ * Shapes. Every shape is a polar outline: N radii around the centre,  *
+ * normalised so the logo's outer radius is 1. That makes star, blob,  *
+ * circle and stretched-arm shapes freely morphable into each other.   *
+ * The drawing box is 100×100 centred on (0,0).                        *
+ * =================================================================== */
 
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, N = 180;
+const R = 38, S = 9, L = 44;           // ring radius, ring-star size, logo size (view units)
+const BASE = TAU / 3600;               // spin: one turn per 3.6 s (rad/ms)
 
-// Polygon with softly rounded corners (quadratic curve through each vertex).
-function roundedPath(pts, rad) {
-  const n = pts.length, seg = [];
-  for (let i = 0; i < n; i++) {
-    const p = pts[i], a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
-    const cut = (q) => {
-      const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy);
-      const t = Math.min(rad / len, 0.5);
-      return [p[0] + dx * t, p[1] + dy * t];
-    };
-    seg.push([cut(a), p, cut(b)]);
-  }
-  const f = (v) => v[0].toFixed(2) + ' ' + v[1].toFixed(2);
-  let d = 'M' + f(seg[0][0]);
-  for (let i = 0; i < n; i++) {
-    d += ' Q' + f(seg[i][1]) + ' ' + f(seg[i][2]);
-    d += ' L' + f(seg[(i + 1) % n][0]);
-  }
-  return d + 'Z';
-}
-
-function starPoints(R, r, n = 5) {
-  const pts = [];
-  for (let i = 0; i < n * 2; i++) {
-    const ang = -Math.PI / 2 + i * Math.PI / n;
-    const rr = i % 2 ? r : R;
-    pts.push([Math.cos(ang) * rr, Math.sin(ang) * rr]);
-  }
-  return pts;
-}
-
-const VARIANTS = {
-  star: {
-    label: 'Star',
-    svg: () => `<path d="${roundedPath(starPoints(44, 19.5), 5)}" fill="currentColor"/>`,
-  },
-  nodes: {
-    label: 'Star with nodes',
-    svg: () => {
-      let s = `<path d="${roundedPath(starPoints(31, 13.5), 3.5)}" fill="currentColor"/>`;
-      for (let i = 0; i < 5; i++) {
-        const a = -Math.PI / 2 + i * TAU / 5;
-        s += `<circle cx="${(Math.cos(a) * 42).toFixed(2)}" cy="${(Math.sin(a) * 42).toFixed(2)}" r="6" fill="currentColor"/>`;
-      }
-      return s;
-    },
-  },
-  asterisk: {
-    label: 'Asterisk',
-    svg: () => {
-      let d = '';
-      for (let i = 0; i < 5; i++) {
-        const a = -Math.PI / 2 + i * TAU / 5;
-        d += `M0 0L${(Math.cos(a) * 38).toFixed(2)} ${(Math.sin(a) * 38).toFixed(2)}`;
-      }
-      return `<path d="${d}" stroke="currentColor" stroke-width="15" stroke-linecap="round" fill="none"/>`;
-    },
-  },
-};
-const ORDER = Object.keys(VARIANTS);
-
-/* ------------------------------------------------------------------ *
- * Animated logo.                                                      *
- *   k = 0  → the solid logo                                           *
- *   k = 1  → a ring of 12 small stars (EU flag), spinning             *
- * ------------------------------------------------------------------ */
-
-const N_RING = 12, RING_R = 38, MINI = 0.21;
-const ease = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const lerp = (a, b, t) => a + (b - a) * t;
-const all = new Set();
+const mod = (a, m) => ((a % m) + m) % m;
+const wrap = (a) => a - TAU * Math.round(a / TAU);
+const ease = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const inCubic = (t) => t * t * t;
+const outCubic = (t) => 1 - Math.pow(1 - t, 3);
+const outBack = (t) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+const outElastic = (t) => t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(2, -10 * t) * Math.sin((t * 10 - .75) * TAU / 3) + 1;
+const rnd = (i, n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+const pol = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
+const ang = (i, th, n = 12) => -Math.PI / 2 + i * TAU / n + th;
+
+function polar(inside, smooth = 0) {
+  let r = new Float32Array(N);
+  for (let j = 0; j < N; j++) {
+    const a = -Math.PI / 2 + j * TAU / N, cx = Math.cos(a), cy = Math.sin(a);
+    let t = 1.3;
+    while (t > 0 && !inside(cx * t, cy * t)) t -= .0025;
+    r[j] = t;
+  }
+  if (smooth) {
+    const o = new Float32Array(N);
+    for (let j = 0; j < N; j++) { let s = 0; for (let k = -smooth; k <= smooth; k++) s += r[mod(j + k, N)]; o[j] = s / (2 * smooth + 1); }
+    const m = Math.max(...o); r = o.map((v) => v / m);
+  }
+  return r;
+}
+function starInside(R0, r0) {
+  const P = [];
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5; P.push(pol(a, i % 2 ? r0 : R0)); }
+  return (x, y) => {
+    let c = false;
+    for (let i = 0, j = 9; i < 10; j = i++) {
+      const [xi, yi] = P[i], [xj, yj] = P[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+}
+function asteriskInside(len, w) {
+  const E = [0, 1, 2, 3, 4].map((i) => pol(-Math.PI / 2 + i * TAU / 5, len));
+  return (x, y) => E.some(([ex, ey]) => {
+    const t = clamp((x * ex + y * ey) / (len * len));
+    return Math.hypot(x - ex * t, y - ey * t) <= w;
+  });
+}
+const scaleR = (r, k) => r.map((v) => v * k);
+const morph = (a, b, t) => { const o = new Float32Array(N); for (let j = 0; j < N; j++) o[j] = a[j] + (b[j] - a[j]) * t; return o; };
+function wobble(r, amt, now) {
+  if (amt <= 0) return r;
+  const o = new Float32Array(N);
+  for (let j = 0; j < N; j++) { const a = j * TAU / N; o[j] = r[j] * (1 + amt * (.6 * Math.sin(3 * a + now / 170) + .4 * Math.sin(5 * a - now / 230))); }
+  return o;
+}
+// Grow the five arms independently out of the central pentagon (f[i] = 0 → no arm, 1 → full arm).
+function unfold(r, rmin, f) {
+  const o = new Float32Array(N);
+  for (let j = 0; j < N; j++) { const arm = Math.round(j * 5 / N) % 5; o[j] = rmin + (r[j] - rmin) * f[arm]; }
+  return o;
+}
+// Stretch the top arm outwards like a long finger.
+function stretchArm(r, ext) {
+  const o = new Float32Array(N);
+  for (let j = 0; j < N; j++) { const d = Math.min(j, N - j) * TAU / N; o[j] = r[j] * (1 + ext * Math.exp(-((d / .15) ** 2))); }
+  return o;
+}
+
+const CIRCLE = new Float32Array(N).fill(1);
+const STAR = polar(starInside(1, .44), 2);
+const ASTER = polar(asteriskInside(.864, .17));
+
+function variant(label, logo, mini, sats) {
+  return { label, logo, mini, sats, outer: Math.max(...logo), rmin: Math.min(...logo), miniRound: morph(mini, CIRCLE, .55) };
+}
+const SHAPES = {
+  star: variant('Star', STAR, STAR, null),
+  nodes: variant('Star with nodes', scaleR(STAR, .7), STAR,
+    [0, 1, 2, 3, 4].map((i) => ({ a: -Math.PI / 2 + i * TAU / 5, d: .955, s: .136 }))),
+  asterisk: variant('Asterisk', ASTER, ASTER, null),
+};
+const SHAPE_ORDER = Object.keys(SHAPES);
+
+/* =================================================================== *
+ * Animation styles.                                                    *
+ * Each style's at(c) returns { items, goo } for one frame, where       *
+ *   c.p   0 = resting logo … 1 = ring of stars (c.q = 1 - p)           *
+ *   c.phase  idle | open (logo→ring) | think | close (ring→logo)       *
+ *   c.theta  accumulated spin, c.now  clock (ms), c.V  shape variant   *
+ *   c.wave   0…1, how much "thinking" shimmer to apply                 *
+ * goo > 0 runs the frame through a metaball filter (liquid merging).   *
+ * =================================================================== */
+
+const it = (shape, x, y, s, op = 1, rot = 0, extra) => ({ shape, x, y, s, op, rot, ...extra });
+function logo(c, o = {}) {
+  const { s = L, op = 1, rot = 0, shape = c.V.logo, satOp = op, x = 0, y = 0, sy = 1 } = o;
+  const out = [it(shape, x, y, s, op, rot, { sy })];
+  if (c.V.sats && satOp > 0) for (const st of c.V.sats) {
+    const [px, py] = pol(st.a + rot, st.d * s);
+    out.push(it(CIRCLE, x + px, y + py, st.s * s, satOp));
+  }
+  return out;
+}
+const wv = (c, i) => lerp(1, lerp(.35, 1, .5 + .5 * Math.cos(i * TAU / 12 - c.now / 280)), c.wave);
+
+// The basic ring ↔ logo move most styles start from.
+function spiral(c, k, o = {}) {
+  const out = [];
+  const big = o.big ?? 20;
+  for (let i = 0; i < 12; i++) {
+    const [x, y] = pol(ang(i, c.theta), R * k);
+    out.push(it(c.V.mini, x, y, S + (big - S) * (1 - k) ** 2, clamp(k * 4) * wv(c, i)));
+  }
+  out.push(...logo(c, { s: L * lerp(1, .25, Math.sqrt(clamp(k))), op: clamp((1 - k) * 3 - 1.2), rot: o.rot || 0 }));
+  return out;
+}
+// Round blob at (x,y) that runs out into the logo as b goes 0 → 1.
+function blobToLogo(c, b, o = {}) {
+  const { x = 0, y = 0, s0 = 15, wob = .05 } = o;
+  b = clamp(b);
+  const sh = wobble(morph(CIRCLE, c.V.logo, ease(b)), wob * (1 - b), c.now);
+  return logo(c, { shape: sh, s: lerp(s0, L, outBack(b)), x, y, satOp: clamp(b * 2 - 1) });
+}
+function ringToBlob(c, a, s1 = 15) {
+  const out = [], sh = morph(c.V.mini, CIRCLE, a);
+  for (let i = 0; i < 12; i++) {
+    const [x, y] = pol(ang(i, c.theta), R * (1 - a));
+    out.push(it(sh, x, y, lerp(S, s1, a), wv(c, i)));
+  }
+  return out;
+}
+const still = (c) => c.phase === 'think' ? BASE : 0;
+
+const STYLES = [
+  { name: 'Spiral in', at: (c) => ({ items: spiral(c, ease(c.p)) }) },
+
+  { name: 'Gooey blob → star', close: 1400, at(c) {
+      const q = c.q;
+      if (q < .55) { const a = ease(q / .55); return { items: ringToBlob(c, a), goo: clamp(a * 2.5) }; }
+      const b = (q - .55) / .45;
+      return { items: blobToLogo(c, b), goo: 1 - clamp(b * 1.4) };
+  } },
+
+  { name: 'Wobbly blob, arms run out', close: 1800, at(c) {
+      const q = c.q, s1 = c.V.rmin * L;
+      if (q < .45) { const a = ease(q / .45); return { items: ringToBlob(c, a, s1), goo: clamp(a * 2.5) }; }
+      const b = (q - .45) / .55;
+      const f = [0, 1, 2, 3, 4].map((j) => outElastic(clamp((b - .18 - j * .07) / .6)));
+      const sh = wobble(unfold(c.V.logo, c.V.rmin, f), .1 * (1 - clamp(b * 1.2)), c.now);
+      return { items: logo(c, { shape: sh, satOp: clamp((b - .7) / .3) }), goo: 1 - clamp(b * 2) };
+  } },
+
+  { name: 'Liquid dots', close: 1400, at(c) {
+      const q = c.q;
+      if (q < .55) {
+        const a = ease(q / .55), out = [];
+        for (let i = 0; i < 12; i++) {
+          const an = ang(i, c.theta) + .24 * Math.sin(c.now / 420 + i * Math.PI / 2) * (1 - a);
+          const [x, y] = pol(an, R * (1 - a) * (1 + .05 * Math.sin(c.now / 300 + i)));
+          out.push(it(CIRCLE, x, y, lerp(6.5, 15, a)));
+        }
+        return { items: out, goo: 1 };
+      }
+      const b = (q - .55) / .45;
+      return { items: blobToLogo(c, b), goo: 1 - clamp(b * 1.4) };
+  } },
+
+  { name: 'Arm reel-in', open: 1300, close: 1800, spin: still, at(c) {
+      const q = c.q, out = [];
+      const Ltot = TAU * R + R, D = ease(q) * Ltot * 1.12;
+      let frac = 0;
+      for (let i = 0; i < 12; i++) {
+        const a0 = ang(i, c.theta), d = mod(-Math.PI / 2 - a0, TAU) * R;
+        if (D < d) { const [x, y] = pol(a0 + D / R, R); out.push(it(c.V.mini, x, y, S, wv(c, i))); continue; }
+        frac += clamp((D - d) / R);
+        const rr = R - (D - d);
+        if (rr > 0) out.push(it(c.V.miniRound, 0, -rr, S * 1.25));
+      }
+      frac /= 12;
+      if (frac > 0) out.push(...logo(c, { s: L * (.25 + .75 * frac) }));
+      return { items: out, goo: clamp(q * 8) * clamp((1 - q) * 8) };
+  } },
+
+  { name: 'Arm sweep', open: 1400, close: 1800, spin: still, at(c) {
+      const q = c.q, out = [];
+      const A = clamp((q - .12) / .63), sweep = ease(A) * TAU * 1.2;   // 1.2 turns = a whole number of star arms
+      for (let i = 0; i < 12; i++) {
+        const a0 = ang(i, c.theta), rel = mod(a0 + Math.PI / 2, TAU);
+        const g = q > 0 && rel < sweep ? clamp((sweep - rel) / .5) : 0;
+        if (g < 1) { const [x, y] = pol(a0, R); out.push(it(c.V.mini, x, y, S * (1 - g), (1 - g) * wv(c, i))); }
+      }
+      if (q > 0) {
+        const s = q < .12 ? 20 * outCubic(q / .12) : q < .8 ? 20 : lerp(20, L, outBack(clamp((q - .8) / .2)));
+        const ext = clamp(A * 6) * (1 - clamp((q - .78) / .17)) * (R / (20 * c.V.outer) - 1);
+        out.push(...logo(c, { s, rot: sweep, shape: ext > .001 ? stretchArm(c.V.logo, ext) : c.V.logo, satOp: clamp(1 - ext * 3) }));
+      }
+      return { items: out };
+  } },
+
+  { name: 'Petal unfold', close: 1600, at(c) {
+      const q = c.q, s1 = c.V.rmin * L;
+      if (q < .45) { const a = ease(q / .45); return { items: ringToBlob(c, a, s1), goo: clamp(a * 2.5) }; }
+      const b = (q - .45) / .55;
+      const f = [0, 1, 2, 3, 4].map((j) => outBack(clamp((b - j * .1) / .5)));
+      return { items: logo(c, { shape: unfold(c.V.logo, c.V.rmin, f), satOp: clamp((b - .6) / .4) }), goo: 1 - clamp(b * 3) };
+  } },
+
+  { name: 'Liquid pour', open: 1400, close: 1900, spin: still, at(c) {
+      const q = c.q;
+      if (q < .5) {
+        const a = ease(q / .5), sh = morph(c.V.mini, CIRCLE, a), out = [];
+        for (let i = 0; i < 12; i++) {
+          const a0 = ang(i, c.theta), [x, y] = pol(lerp(a0, a0 + wrap(Math.PI / 2 - a0), a), R);
+          out.push(it(sh, x, y, lerp(S, 13, a), wv(c, i)));
+        }
+        return { items: out, goo: clamp(a * 3) };
+      }
+      const b = (q - .5) / .5, rise = clamp(b * 1.4), m = clamp(b * 1.7 - .7);
+      const y = R * (1 - ease(rise)), sy = 1 + .35 * Math.sin(Math.PI * rise) * (1 - m);
+      const s = m > 0 ? lerp(20, L, outBack(m)) : lerp(13, 20, rise);
+      return { items: logo(c, { shape: morph(CIRCLE, c.V.logo, ease(m)), s, y, sy, satOp: clamp(m * 2 - 1) }), goo: 1 - clamp(m * 2) };
+  } },
+
+  { name: 'Squash to a line', open: 1300, close: 1700, spin: still, at(c) {
+      const q = c.q;
+      if (q < .7) {
+        const a = ease(clamp(q / .35)), b = ease(clamp((q - .35) / .35)), sh = morph(c.V.mini, CIRCLE, a), out = [];
+        for (let i = 0; i < 12; i++) {
+          const [x, y] = pol(ang(i, c.theta), R);
+          out.push(it(sh, x * (1 - b), y * (1 - a), lerp(S, 11, a) + b * 4, wv(c, i)));
+        }
+        return { items: out, goo: clamp(a * 3) };
+      }
+      const b = (q - .7) / .3;
+      return { items: blobToLogo(c, b), goo: 1 - clamp(b * 1.4) };
+  } },
+
+  { name: 'Elastic snap', close: 1500, at(c) {
+      if (c.phase === 'open') return { items: spiral(c, outBack(c.p)) };
+      const q = c.q, out = [], rad = R * (1 - outElastic(clamp(q / .8)));
+      for (let i = 0; i < 12; i++) { const [x, y] = pol(ang(i, c.theta), rad); out.push(it(c.V.mini, x, y, S + 5 * clamp(q * 2), clamp((.6 - q) * 5) * wv(c, i))); }
+      const v = clamp((q - .3) / .7);
+      out.push(...logo(c, { s: L * outBack(v), op: clamp(v * 4) }));
+      return { items: out };
+  } },
+
+  { name: 'Twinkle out, star in', at(c) {
+      const q = c.q, out = [];
+      for (let i = 0; i < 12; i++) {
+        const a = ang(i, c.theta), rel = mod(a + Math.PI / 2, TAU) / TAU;
+        const l = clamp((q - rel * .55) / .22), tw = c.wave * .3 * Math.sin(c.now / 260 + i * 2.4);
+        const [x, y] = pol(a, R);
+        out.push(it(c.V.mini, x, y, S * (1 + tw) * (1 + .8 * Math.sin(Math.PI * l)) * (1 - l), 1 - l * l, l * Math.PI * .8 + tw));
+      }
+      const v = clamp((q - .55) / .45);
+      out.push(...logo(c, { s: L * outBack(v), rot: (1 - v) * -TAU / 5, op: clamp(v * 3) }));
+      return { items: out };
+  } },
+
+  { name: 'One by one', close: 1700, spin: (c) => c.phase === 'close' ? BASE * (1 - c.u) : BASE, at(c) {
+      const q = c.q, out = [];
+      let frac = 0;
+      for (let i = 0; i < 12; i++) {
+        const a = ang(i, c.theta), rel = mod(a + Math.PI / 2, TAU) / TAU;
+        const l = ease(clamp((q - rel * .62) / .3));
+        frac += l;
+        if (l < 1) { const [x, y] = pol(a, R * (1 - l)); out.push(it(c.V.mini, x, y, S * (1 + .5 * l), wv(c, i))); }
+      }
+      frac /= 12;
+      if (frac > 0) out.push(...logo(c, { s: L * (.3 + .7 * frac), op: clamp(frac * 10) }));
+      return { items: out };
+  } },
+
+  { name: 'Breathe in, collapse', close: 1500, spin: (c) => BASE * (c.phase === 'close' ? 1 + 3 * c.u : .6), at(c) {
+      const q = c.q, out = [], br = Math.sin(c.now / 520) * c.wave;
+      const t = clamp((q - .3) / .7);
+      const rad = (q < .3 ? R * (1 + .16 * outCubic(q / .3)) : R * 1.16 * (1 - inCubic(t))) * (1 + .08 * br);
+      for (let i = 0; i < 12; i++) {
+        const [x, y] = pol(ang(i, c.theta), rad);
+        out.push(it(c.V.mini, x, y, S * (1 - .15 * br) * (1 + .7 * inCubic(t)), clamp(rad / R * 4)));
+      }
+      const v = clamp((q - .72) / .28);
+      out.push(...logo(c, { s: L * outBack(v), op: clamp(v * 3) }));
+      return { items: out };
+  } },
+
+  { name: 'Orbit', at(c) {
+      const k = ease(c.p), back = [], front = [];
+      for (let i = 0; i < 12; i++) {
+        const a = ang(i, c.theta);
+        let x = Math.cos(a) * R * k, y = Math.sin(a) * R * k * .36;
+        const tl = -.35, xx = x * Math.cos(tl) - y * Math.sin(tl), yy = x * Math.sin(tl) + y * Math.cos(tl);
+        const depth = (Math.sin(a) + 1) / 2;
+        (Math.sin(a) < 0 ? back : front).push(it(c.V.mini, xx, yy, S * (.65 + .55 * depth) * lerp(.4, 1, k), (.45 + .55 * depth) * clamp(k * 3)));
+      }
+      return { items: [...back, ...logo(c, { s: lerp(L, 15, k) }), ...front] };
+  } },
+
+  { name: 'Vortex trails', spin: (c) => c.phase === 'close' ? BASE * (1.8 + 12 * c.u * c.u) : BASE * 1.8, at(c) {
+      const k = ease(c.p), out = [], lag = c.omega * 45;
+      for (let i = 0; i < 12; i++) for (let g = 3; g >= 0; g--) {
+        const [x, y] = pol(ang(i, c.theta) - g * lag, R * k);
+        out.push(it(c.V.mini, x, y, (S + 11 * (1 - k) ** 2) * (1 - g * .18), clamp(k * 4) * (g ? .45 * .6 ** (g - 1) : 1)));
+      }
+      out.push(...logo(c, { s: L * lerp(1, .25, Math.sqrt(k)), op: clamp((1 - k) * 3 - 1.2) }));
+      return { items: out };
+  } },
+
+  { name: 'Shockwave', at(c) {
+      const out = [];
+      let k, f, lg;
+      if (c.phase === 'open' || c.phase === 'idle') {
+        k = outBack(clamp(c.p / .8)); f = clamp(c.p / .5); lg = 1 - outCubic(clamp(c.p / .3));
+      } else {
+        const q = c.q; k = 1 - inCubic(clamp(q / .55)); f = clamp((q - .52) / .45); lg = outBack(clamp((q - .5) / .5));
+      }
+      for (let i = 0; i < 12; i++) { const [x, y] = pol(ang(i, c.theta), R * k); out.push(it(c.V.mini, x, y, S, clamp(k * 5) * wv(c, i))); }
+      if (f > 0 && f < 1) out.push(it(CIRCLE, 0, 0, lerp(12, 50, outCubic(f)), 1 - f, 0, { stroke: 5 * (1 - f) + .5 }));
+      out.push(...logo(c, { s: L * lg, op: clamp(lg * 5) }));
+      return { items: out };
+  } },
+
+  { name: 'Counter-rotating rings', spin: (c) => c.phase === 'close' ? BASE * (1.4 + 5 * c.u) : BASE * 1.4, at(c) {
+      const k = ease(c.p), out = [];
+      for (let i = 0; i < 12; i++) {
+        const [x, y] = pol(-Math.PI / 2 + i * TAU / 12 + (i % 2 ? -c.theta : c.theta), R * k);
+        out.push(it(c.V.mini, x, y, S + 11 * (1 - k) ** 2, clamp(k * 4) * (i % 2 ? .75 : 1)));
+      }
+      out.push(...logo(c, { s: L * lerp(1, .25, Math.sqrt(k)), op: clamp((1 - k) * 3 - 1.2) }));
+      return { items: out };
+  } },
+
+  { name: 'Comet', spin: (c) => c.phase === 'close' ? BASE * (2.2 + 6 * c.u) : BASE * 2.2, at(c) {
+      const k = ease(c.p), out = [], head = c.theta * 1 - Math.PI / 2;
+      for (let j = 11; j >= 0; j--) {
+        const [x, y] = pol(head - j * .21 * k, R * k * (1 + j * .012 * (1 - k)));
+        out.push(it(c.V.mini, x, y, S * (1.15 - j * .055), (1 - j / 12.5) * clamp(k * 4)));
+      }
+      out.push(...logo(c, { s: L * lerp(1, .25, Math.sqrt(k)), op: clamp((1 - k) * 3 - 1.2) }));
+      return { items: out };
+  } },
+
+  { name: 'Scatter and gather', close: 1600, at(c) {
+      const q = c.q, out = [];
+      for (let i = 0; i < 12; i++) {
+        const a0 = ang(i, c.theta);
+        let [x, y] = pol(a0, R);
+        x += 2.5 * Math.sin(c.now / 600 + i * 2.1) * c.wave; y += 2.5 * Math.cos(c.now / 530 + i * 1.7) * c.wave;
+        const [sx, sy] = pol(a0 + (rnd(i, 1) - .5) * .7, R * (1.02 + .14 * rnd(i, 2)));
+        const m = ease(clamp(q / .3)), g = ease(clamp((q - .3) / .6));
+        x = lerp(lerp(x, sx, m), 0, g); y = lerp(lerp(y, sy, m), 0, g);
+        out.push(it(c.V.mini, x, y, S + 11 * g * g, clamp((1 - g) * 4) * wv(c, i), m * (rnd(i, 3) - .5) * 2 * (1 - g)));
+      }
+      const v = clamp((q - .75) / .25);
+      out.push(...logo(c, { s: L * lerp(.25, 1, outBack(v)), op: clamp(v * 3) }));
+      return { items: out };
+  } },
+
+  { name: 'Spin-up', spin: (c) => c.phase === 'close' ? BASE * (1 + 6 * c.u) : BASE, at(c) {
+      const k = ease(c.p);
+      return { items: spiral(c, k, { rot: TAU * 3 * (1 - outCubic(1 - c.p)) }) };
+  } },
+
+  { name: 'Heartbeat', close: 1400, spin: (c) => BASE * .7, at(c) {
+      const ph = mod(c.now, 1100) / 1100;
+      const beat = c.wave * (Math.exp(-(((ph - .06) / .05) ** 2)) + .6 * Math.exp(-(((ph - .28) / .05) ** 2)));
+      const k = ease(c.p), out = [];
+      for (let i = 0; i < 12; i++) {
+        const [x, y] = pol(ang(i, c.theta), R * k * (1 + .05 * beat));
+        out.push(it(c.V.mini, x, y, (S + 11 * (1 - k) ** 2) * (1 + .35 * beat), clamp(k * 4)));
+      }
+      const q = c.phase === 'close' ? c.q : 0;
+      const pulse = 1 + .12 * (Math.exp(-(((q - .78) / .05) ** 2)) + .6 * Math.exp(-(((q - .93) / .05) ** 2)));
+      out.push(...logo(c, { s: L * lerp(1, .25, Math.sqrt(k)) * pulse, op: clamp((1 - k) * 3 - 1.2) }));
+      return { items: out };
+  } },
+];
+
+/* =================================================================== *
+ * Logo instance: state machine + SVG renderer.                         *
+ * =================================================================== */
+
+let shapeKey = 'star', styleIdx = 0, uid = 0;
+const dCache = new WeakMap();
+function pathOf(r) {
+  let d = dCache.get(r);
+  if (d) return d;
+  d = '';
+  for (let j = 0; j < N; j++) {
+    const a = -Math.PI / 2 + j * TAU / N;
+    d += (j ? 'L' : 'M') + (Math.cos(a) * r[j]).toFixed(3) + ' ' + (Math.sin(a) * r[j]).toFixed(3);
+  }
+  dCache.set(r, d += 'Z');
+  return d;
+}
+
+const live = new Set(), frozen = new Set();
 
 class Logo {
-  constructor(el, variant) {
-    this.el = el;
-    this.k = 0; this.theta = 0; this.omega = 0;
-    this.anim = null;
-    el.innerHTML = `<svg viewBox="-50 -50 100 100"><g class="main"></g><g class="ring"></g></svg>`;
-    this.main = el.querySelector('.main');
-    this.ring = el.querySelector('.ring');
-    this.minis = [];
-    for (let i = 0; i < N_RING; i++) {
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      this.ring.appendChild(g);
-      this.minis.push(g);
-    }
-    this.setVariant(variant);
-    this.draw(0);
-    all.add(this);
+  constructor(el) {
+    this.fid = 'goo' + uid++;
+    el.innerHTML = `<svg viewBox="-50 -50 100 100"><defs><filter id="${this.fid}" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="3"/>
+      <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -8"/></filter></defs><g class="layer"></g></svg>`;
+    this.layer = el.querySelector('.layer');
+    this.blur = el.querySelector('feGaussianBlur');
+    this.pool = [];
+    this.phase = 'idle'; this.u = 0; this.theta = 0; this.omega = 0; this.waiters = [];
+    live.add(this);
+    this.draw(performance.now());
   }
-  setVariant(v) {
-    const s = VARIANTS[v].svg();
-    this.main.innerHTML = s;
-    // In the ring the EU flag uses plain five-pointed stars; keep the variant's own glyph though,
-    // so the merge reads as "these become the logo". Nodes variant uses the bare star in the ring.
-    const mini = v === 'nodes' ? `<path d="${roundedPath(starPoints(44, 19.5), 5)}" fill="currentColor"/>` : s;
-    this.minis.forEach((g) => (g.innerHTML = mini));
+  get style() { return STYLES[styleIdx]; }
+  think() {
+    if (this.phase === 'open' || this.phase === 'think') return;
+    const start = this.phase === 'close' ? 1 - this.u : 0;
+    this.phase = 'open'; this.dur = this.style.open || 700;
+    this.t0 = performance.now() - start * this.dur;
   }
-  // Animate k to target over dur ms. Resolves when done.
-  to(target, dur) {
+  settle() {
     return new Promise((res) => {
-      this.anim = { from: this.k, to: target, t0: performance.now(), dur, res };
+      if (this.phase === 'idle') return res();
+      this.waiters.push(res);
+      if (this.phase === 'close') return;
+      const start = this.phase === 'open' ? 1 - this.u : 0;
+      this.phase = 'close'; this.dur = this.style.close || 1200;
+      this.t0 = performance.now() - start * this.dur;
     });
   }
-  think()  { this.thinking = true;  return this.to(1, 650); }
-  settle() { this.thinking = false; return this.to(0, 1100); }
+  freeze() { live.delete(this); frozen.add(this); }
 
   draw(now) {
-    if (this.anim) {
-      const t = clamp((now - this.anim.t0) / this.anim.dur);
-      this.k = lerp(this.anim.from, this.anim.to, ease(t));
-      if (t >= 1) { const r = this.anim.res; this.anim = null; r(); }
+    if (this.phase === 'open' || this.phase === 'close') {
+      this.u = clamp((now - this.t0) / this.dur);
+      if (this.u >= 1) {
+        if (this.phase === 'open') this.phase = 'think';
+        else { this.phase = 'idle'; this.waiters.splice(0).forEach((r) => r()); }
+      }
     }
-    const k = this.k;
-    // Spin speed: steady while thinking, accelerating as the ring collapses (spiral in).
-    const base = TAU / 3600;                                  // rad per ms → one turn / 3.6 s
-    this.omega = this.thinking ? base : base * (1 + 4 * (1 - k));
+    const ph = this.phase, u = this.u;
+    const p = ph === 'idle' ? 0 : ph === 'think' ? 1 : ph === 'open' ? u : 1 - u;
+    const c = {
+      phase: ph, u, p, q: 1 - p, now, theta: this.theta, V: SHAPES[shapeKey],
+      wave: ph === 'think' ? 1 : ph === 'open' ? u : ph === 'close' ? clamp(1 - u * 3) : 0,
+    };
+    const st = this.style;
+    this.omega = ph === 'idle' ? 0 : st.spin ? st.spin(c) : ph === 'close' ? BASE * (1 + 4 * u) : BASE;
+    c.omega = this.omega;
     const dt = Math.min(50, now - (this.last || now)); this.last = now;
-    if (k > 0.001) this.theta += this.omega * dt; else this.theta = 0;
+    if (ph === 'idle') this.theta = 0; else this.theta += this.omega * dt;
 
-    // Main logo: shrinks/fades out as the ring opens, swells back as the stars merge.
-    const mainOp = clamp((1 - k) * 3 - 1.2);
-    const mainSc = lerp(1, 0.25, Math.sqrt(k)) * (1 + 0.06 * Math.sin(Math.PI * clamp((1 - k - 0.6) / 0.4)) * (this.thinking ? 0 : 1));
-    this.main.setAttribute('transform', `scale(${mainSc.toFixed(4)})`);
-    this.main.style.opacity = mainOp;
-
-    // Ring of stars: radius grows with k; stars stay upright like the EU flag.
-    const ringOp = clamp(k * 4);
-    const rad = RING_R * k;
-    const sc = MINI + (0.45 - MINI) * (1 - k) * (1 - k);
-    for (let i = 0; i < N_RING; i++) {
-      const a = -Math.PI / 2 + i * TAU / N_RING + this.theta;
-      // A soft wave runs around the ring while thinking (spinner feel).
-      const wave = 0.5 + 0.5 * Math.cos(i * TAU / N_RING + this.theta * 3 - now / 260);
-      const op = ringOp * (this.thinking ? lerp(0.35, 1, wave) : 1);
-      const g = this.minis[i];
-      g.setAttribute('transform',
-        `translate(${(Math.cos(a) * rad).toFixed(3)} ${(Math.sin(a) * rad).toFixed(3)}) scale(${sc.toFixed(4)})`);
-      g.style.opacity = op;
+    const { items, goo = 0 } = st.at(c);
+    let n = 0;
+    for (const t of items) {
+      if (t.op <= .002 || t.s <= .01) continue;
+      let el = this.pool[n++];
+      if (!el) { el = document.createElementNS('http://www.w3.org/2000/svg', 'path'); this.layer.appendChild(el); this.pool.push(el); }
+      el.style.display = '';
+      if (el._r !== t.shape) { el._r = t.shape; el.setAttribute('d', pathOf(t.shape)); }
+      el.setAttribute('transform', `translate(${t.x.toFixed(3)} ${t.y.toFixed(3)}) rotate(${(t.rot * 180 / Math.PI).toFixed(2)}) scale(${t.s.toFixed(4)} ${(t.s * (t.sy || 1)).toFixed(4)})`);
+      el.style.opacity = Math.min(1, t.op);
+      if (t.stroke) { el.setAttribute('fill', 'none'); el.setAttribute('stroke', 'currentColor'); el.setAttribute('stroke-width', (t.stroke / t.s).toFixed(4)); el._st = 1; }
+      else if (el._st !== 0) { el.setAttribute('fill', 'currentColor'); el.removeAttribute('stroke'); el._st = 0; }
     }
+    for (let i = n; i < this.pool.length; i++) this.pool[i].style.display = 'none';
+    if (goo > .01) { this.layer.setAttribute('filter', `url(#${this.fid})`); this.blur.setAttribute('stdDeviation', (3 * goo).toFixed(2)); }
+    else this.layer.removeAttribute('filter');
   }
 }
 
-(function loop(now) { all.forEach((l) => l.draw(now)); requestAnimationFrame(loop); })(performance.now());
+(function loop(now) { live.forEach((l) => l.draw(now)); requestAnimationFrame(loop); })(performance.now());
 
-/* ------------------------------------------------------------------ *
- * Page                                                                *
- * ------------------------------------------------------------------ */
+/* =================================================================== *
+ * Page                                                                 *
+ * =================================================================== */
 
-let variant = new URLSearchParams(location.search).get('logo');
-if (!VARIANTS[variant]) variant = localStorage.getItem('oellm-logo') || 'star';
-if (!VARIANTS[variant]) variant = 'star';
+const params = new URLSearchParams(location.search);
+shapeKey = params.get('logo') || localStorage.getItem('oellm-logo') || 'star';
+if (!SHAPES[shapeKey]) shapeKey = 'star';
+styleIdx = +(params.get('anim') || localStorage.getItem('oellm-anim') || 1) - 1;
+if (!(styleIdx >= 0 && styleIdx < STYLES.length)) styleIdx = 0;
 
-const brand = new Logo(document.getElementById('brand'), variant);
+const brand = new Logo(document.getElementById('brand'));
 const toast = document.getElementById('toast');
-let toastT;
+let toastT, demoT, busy = false;
 function showToast(txt) {
   toast.textContent = txt; toast.classList.add('show');
-  clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('show'), 1400);
+  clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('show'), 2200);
 }
-function setVariant(v) {
-  variant = v; localStorage.setItem('oellm-logo', v);
-  all.forEach((l) => l.setVariant(v));
-  showToast(VARIANTS[v].label);
+function demo() {
+  if (busy) return;
+  clearTimeout(demoT);
+  brand.think();
+  demoT = setTimeout(() => brand.settle(), (brand.style.open || 700) + 1500);
 }
-document.getElementById('brand').addEventListener('click', () =>
-  setVariant(ORDER[(ORDER.indexOf(variant) + 1) % ORDER.length]));
+function setStyle(i) {
+  styleIdx = mod(i, STYLES.length); localStorage.setItem('oellm-anim', styleIdx + 1);
+  showToast(`${styleIdx + 1}/${STYLES.length} · ${STYLES[styleIdx].name}`);
+  demo();
+}
+function setShape(k) {
+  shapeKey = k; localStorage.setItem('oellm-logo', k);
+  frozen.forEach((l) => l.draw(performance.now()));
+  showToast(`Logo: ${SHAPES[k].label}`);
+}
+document.getElementById('brand').addEventListener('click', (e) => setStyle(styleIdx + (e.shiftKey ? -1 : 1)));
 document.addEventListener('keydown', (e) => {
-  if (e.target === input) return;
-  const i = '123'.indexOf(e.key);
-  if (i >= 0) setVariant(ORDER[i]);
-  if (e.key === 't') brand.thinking ? brand.settle() : brand.think();   // test the animation alone
+  const typing = e.target === input && input.value !== '';
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); setStyle(styleIdx + 1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); setStyle(styleIdx - 1); }
+  if (e.key === ' ' && e.target !== input) { e.preventDefault(); demo(); }
+  if (e.target !== input) { const i = '123'.indexOf(e.key); if (i >= 0) setShape(SHAPE_ORDER[i]); }
 });
 
 const thread = document.getElementById('thread');
 const input = document.getElementById('input');
 const send = document.getElementById('send');
 const form = document.getElementById('composer');
-let busy = false;
 
 function autosize() {
   input.style.height = 'auto';
@@ -359,14 +702,11 @@ const LOREM = ('Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do 
   'Integer in mauris eu nibh euismod gravida. Duis ac tellus et risus vulputate vehicula. Donec lobortis risus a elit. Etiam tempor.').split(' ');
 
 function lorem() {
-  const paras = [];
-  const n = 1 + Math.floor(Math.random() * 3);
+  const paras = [], n = 1 + Math.floor(Math.random() * 3);
   for (let p = 0; p < n; p++) {
-    const start = Math.floor(Math.random() * 30);
-    const len = 28 + Math.floor(Math.random() * 40);
-    const w = [];
+    const start = Math.floor(Math.random() * 30), len = 28 + Math.floor(Math.random() * 40), w = [];
     for (let i = 0; i < len; i++) w.push(LOREM[(start + i) % LOREM.length]);
-    let s = w.join(' ').replace(/[,.]$/, '') + '.';
+    const s = w.join(' ').replace(/[,.]$/, '') + '.';
     paras.push(s[0].toUpperCase() + s.slice(1));
   }
   return paras;
@@ -379,7 +719,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = input.value.trim();
   if (!text || busy) return;
-  busy = true;
+  busy = true; clearTimeout(demoT);
   input.value = ''; autosize();
   document.body.classList.remove('empty');
 
@@ -395,14 +735,14 @@ form.addEventListener('submit', async (e) => {
   thread.appendChild(b);
   scrollDown();
 
-  const avatar = new Logo(b.querySelector('.avatar'), variant);
+  const avatar = new Logo(b.querySelector('.avatar'));
   brand.think(); avatar.think();
-  await sleep(2400 + Math.random() * 1800);
+  await sleep(2600 + Math.random() * 1800);
 
-  // Stars spiral in and merge back into the logo, then the answer streams in.
+  // The ring merges back into the logo, then the answer streams in.
   brand.settle();
   await avatar.settle();
-  all.delete(avatar); // freeze the finished avatar as a static logo
+  avatar.freeze();
 
   const body = b.querySelector('.body');
   body.innerHTML = '';
