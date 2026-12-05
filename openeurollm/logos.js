@@ -1,0 +1,556 @@
+/* OpenEuroLLM — twenty candidate marks and their thinking motion.
+ *
+ * Every mark is drawn in a 100×100 box centred on (0,0) and comes with:
+ *   svg       the resting mark (single colour, currentColor)
+ *   particle  the glyph used in the thinking ring (twelve of them, like the EU circle)
+ *   anchors   where the ring particles land when the thought resolves into the mark
+ *   family    'star' (hints at the star) or 'node' (leans towards networks / language models)
+ *   feel      'human' (curved paths, overshoot, liquid merging) or 'mechanical' (straight, ordered, drawn-in)
+ *
+ * Classes inside the markup drive the assemble animation:
+ *   .oe-d   strokes that draw themselves in   (--draw 0…1, optional --d0 delay / --sp speed)
+ *   .oe-f   fills that fade in                (--fill 0…1)
+ */
+(function (global) {
+  'use strict';
+
+  const TAU = Math.PI * 2, RING = 38, BASE = TAU / 3600;
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mod = (a, m) => ((a % m) + m) % m;
+  const ease = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const outBack = (t) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+  const rnd = (i, n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+
+  /* ---------- geometry ---------- */
+  const f = (v) => Math.round(v * 100) / 100;
+  const pt = (deg, r, c = [0, 0]) => { const a = deg * Math.PI / 180; return [c[0] + r * Math.sin(a), c[1] - r * Math.cos(a)]; };
+  const P = (p) => f(p[0]) + ' ' + f(p[1]);
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  const mul = (a, k) => [a[0] * k, a[1] * k];
+  const len = (a) => Math.hypot(a[0], a[1]);
+  const norm = (a) => mul(a, 1 / (len(a) || 1));
+  const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+  const angOf = (p) => mod(Math.atan2(p[0], -p[1]) * 180 / Math.PI, 360);   // 0° = up, clockwise
+
+  function starPts(R, r, c = [0, 0], rot = 0, n = 5) {
+    const out = [];
+    for (let i = 0; i < n * 2; i++) out.push(pt(rot + i * 180 / n, i % 2 ? r : R, c));
+    return out;
+  }
+  // Closed polygon with corners softened by a quadratic curve.
+  function rounded(pts, rad) {
+    const n = pts.length, seg = [];
+    for (let i = 0; i < n; i++) {
+      const p = pts[i], a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+      const cut = (q) => mix(p, q, Math.min(rad / len(sub(q, p)), .5));
+      seg.push([cut(a), p, cut(b)]);
+    }
+    let d = 'M' + P(seg[0][0]);
+    for (let i = 0; i < n; i++) d += 'Q' + P(seg[i][1]) + ' ' + P(seg[i][2]) + 'L' + P(seg[(i + 1) % n][0]);
+    return d + 'Z';
+  }
+  // A brush stroke: tapered from w0 to w1 along a gently bent spine, round at both ends.
+  function taper(p0, p1, w0, w1, bend = 0) {
+    const nd = norm([-(p1[1] - p0[1]), p1[0] - p0[0]]);
+    const ctrl = add(mix(p0, p1, .5), mul(nd, bend));
+    const K = 14, L = [], R = [];
+    let tip, base;
+    for (let k = 0; k <= K; k++) {
+      const t = k / K;
+      const p = add(add(mul(p0, (1 - t) ** 2), mul(ctrl, 2 * (1 - t) * t)), mul(p1, t * t));
+      const tg = norm(add(mul(sub(ctrl, p0), 2 * (1 - t)), mul(sub(p1, ctrl), 2 * t)));
+      const n = [-tg[1], tg[0]], w = lerp(w0, w1, t) / 2;
+      L.push(add(p, mul(n, w))); R.push(sub(p, mul(n, w)));
+      if (k === 0) base = { p, tg, n, w };
+      if (k === K) tip = { p, tg, n, w };
+    }
+    const cap = (c, dir) => {
+      const o = [];
+      for (let j = 1; j < 8; j++) {
+        const phi = j / 8 * Math.PI;
+        o.push(add(c.p, add(mul(c.n, Math.cos(phi) * c.w * dir), mul(c.tg, Math.sin(phi) * c.w * dir))));
+      }
+      return o;
+    };
+    const all = [...L, ...cap(tip, 1), ...R.reverse(), ...cap(base, -1)];
+    return 'M' + all.map(P).join('L') + 'Z';
+  }
+  function segDist(p, a, b) {
+    const ab = sub(b, a), t = clamp(((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / (ab[0] ** 2 + ab[1] ** 2));
+    return len(sub(p, add(a, mul(ab, t))));
+  }
+  function inPoly(p, poly) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  }
+  // Catmull-Rom through points → cubic Bézier path.
+  function smooth(pts) {
+    let d = 'M' + P(pts[0]);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      const c1 = add(p1, mul(sub(p2, p0), 1 / 6)), c2 = sub(p2, mul(sub(p3, p1), 1 / 6));
+      d += 'C' + P(c1) + ' ' + P(c2) + ' ' + P(p2);
+    }
+    return d;
+  }
+
+  /* ---------- markup helpers ---------- */
+  const stroke = (w) => `fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
+  const line = (d, w, stage = '') => `<path d="${d}" ${stroke(w)} pathLength="1" class="oe-d" ${stage ? `style="${stage}"` : ''}/>`;
+  const fill = (d, extra = '') => `<path d="${d}" fill="currentColor" class="oe-f" ${extra}/>`;
+  const dot = (p, r, extra = '') => `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(r)}" fill="currentColor" class="oe-f" ${extra}/>`;
+  const ring = (c, r, w) => `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="${f(r)}" ${stroke(w)} pathLength="1" class="oe-d"/>`;
+  const stage = (d0, sp) => `--d0:${d0};--sp:${sp}`;
+
+  const DOT = `<circle r="4.4" fill="currentColor"/>`;
+  const MINI_STAR = `<path d="${rounded(starPts(8.6, 3.7), .9)}" fill="currentColor"/>`;
+
+  /* ---------- the twenty marks ---------- */
+  const LOGOS = [];
+  const def = (o) => LOGOS.push(o);
+
+  // 1 — Cut paper
+  function cutStar(k, c) {
+    const A = [-9, 63, 151, 207, 283], TR = [48, 32, 41, 30, 36], IR = [15, 13.5, 16.5, 13, 14.5];
+    const pts = [];
+    for (let i = 0; i < 5; i++) {
+      pts.push(pt(A[i], TR[i] * k, c));
+      pts.push(pt((A[i] + (i === 4 ? A[0] + 360 : A[i + 1])) / 2, IR[i] * k, c));
+    }
+    const bulge = [3.2, 4.4, 1.6, 3.8, 2.4, 4.8, 2, 3.4, 4.2, 1.8];
+    let d = 'M' + P(pts[0]);
+    for (let j = 0; j < 10; j++) {
+      const a = pts[j], b = pts[(j + 1) % 10], m = mix(a, b, .5);
+      d += 'Q' + P(add(m, mul(norm(sub(c, m)), bulge[j] * k))) + ' ' + P(b);
+    }
+    return { d: d + 'Z', tips: A.map((a, i) => pt(a, TR[i] * k * .8, c)) };
+  }
+  {
+    const s = cutStar(1, [2, 4]);
+    def({ name: 'Cut paper', family: 'star', feel: 'human', goo: true,
+      note: 'Scissors, not a ruler. Five uneven points, one reaching further: a star cut by hand.',
+      svg: fill(s.d), particle: `<path d="${cutStar(.21, [0, 0]).d}" fill="currentColor"/>`, anchors: s.tips });
+  }
+
+  // 2 — Open pentagram
+  {
+    const c = [0, 4], T = [0, 72, 144, 216, 288].map((a) => pt(a, 40, c));
+    const d = 'M' + [T[0], T[2], T[4], T[1], T[3], mix(T[3], T[0], .72)].map(P).join('L');
+    def({ name: 'Open pentagram', family: 'star', feel: 'mechanical',
+      note: 'The star you draw without lifting the pen, left open on the last stroke. Open by design.',
+      svg: line(d, 7.5), particle: `<circle r="3.8" fill="currentColor"/>`, anchors: T });
+  }
+
+  // 3 — Twelve rays
+  {
+    let svg = '';
+    const anchors = [];
+    for (let i = 0; i < 12; i++) {
+      const a = i * 30, long = i % 2 === 0, r1 = long ? 45 : 31;
+      svg += fill(taper(pt(a, 12), pt(a, r1), long ? 8 : 6.5, 2.6));
+      anchors.push([...pt(a, (12 + r1) / 2), 1.35, a]);
+    }
+    def({ name: 'Twelve rays', family: 'star', feel: 'mechanical', radial: true,
+      note: 'Twelve, the number of the EU circle, turned into light. Long and short rays alternate like a pulse.',
+      svg, particle: `<path d="${taper([0, 4.5], [0, -4.5], 4.2, 2)}" fill="currentColor"/>`, anchors });
+  }
+
+  // 4 — Comet quill
+  {
+    const C = [8, -8];
+    const arms = [[0, 24, 10, 4.5, 1.5], [72, 24, 10, 4.5, -1.2], [144, 22, 10, 4.5, 1.4], [216, 56, 10.5, 3, 4], [288, 23, 10, 4.5, -1.5]];
+    let svg = '';
+    for (const [a, l, w0, w1, b] of arms) svg += fill(taper(C, pt(a, l, C), w0, w1, b));
+    svg += dot(C, 6.5);
+    let mini = '';
+    for (let i = 0; i < 5; i++) mini += `<path d="${taper([0, 0], pt(i * 72, 8), 3.4, 1.8)}" fill="currentColor"/>`;
+    def({ name: 'Comet quill', family: 'star', feel: 'human', goo: true,
+      note: 'An asterisk whose one stroke keeps going: a star that writes.',
+      svg, particle: mini, anchors: arms.map(([a, l]) => pt(a, l * .85, C)) });
+  }
+
+  // 5 — Speech star
+  {
+    const B = [4, -5], r = 34;
+    const p240 = pt(240, r, B), p208 = pt(208, r, B), tip = [-36, 42];
+    const bubble = `M${P(p240)}A${r} ${r} 0 1 1 ${P(p208)}Q-20 37 ${P(tip)}Q-31 27 ${P(p240)}Z`;
+    const star = rounded(starPts(19, 8, B), 1.6);
+    def({ name: 'Speech star', family: 'star', feel: 'human', goo: true,
+      note: 'Language with Europe at its core: the star is what is left when the bubble speaks.',
+      svg: fill(bubble + star, 'fill-rule="evenodd"'), particle: MINI_STAR,
+      anchors: [...Array(12).keys()].map((i) => pt(i * 30, 30, B)) });
+  }
+
+  // 6 — Ink asterisk
+  {
+    const C = [1, 1];
+    const A = [3, 62, 118, 181, 238, 299], Ls = [42, 37, 44, 39, 36, 43], W = [11, 10, 11.5, 10.5, 10, 11], Bd = [2.5, -2, 1.5, -3, 2, -1.5];
+    let svg = '';
+    A.forEach((a, i) => { svg += fill(taper(C, pt(a, Ls[i], C), W[i], 3.8, Bd[i])); });
+    svg += dot(C, 8);
+    let mini = '';
+    for (let i = 0; i < 6; i++) mini += `<path d="${taper([0, 0], pt(i * 60, 8), 3, 1.5)}" fill="currentColor"/>`;
+    def({ name: 'Ink asterisk', family: 'star', feel: 'human', goo: true,
+      note: 'Six brush strokes. The asterisk is the footnote of written language; here it is drawn, not typeset.',
+      svg, particle: mini, anchors: A.map((a, i) => pt(a, Ls[i] * .85, C)) });
+  }
+
+  // 7 — Folded star
+  {
+    const c = [0, 3], S = starPts(46, 17, c);
+    let svg = '';
+    for (let i = 0; i < 5; i++) svg += fill(`M${P(c)}L${P(S[2 * i])}L${P(S[2 * i + 1])}Z`);
+    def({ name: 'Pinwheel', family: 'star', feel: 'mechanical',
+      note: 'Half of every point, folded away. What is left is a star that already turns.',
+      svg, particle: MINI_STAR, anchors: [0, 72, 144, 216, 288].map((a) => pt(a, 38, c)) });
+  }
+
+  // 8 — Halftone star
+  {
+    const c = [0, 4], S = starPts(49, 20, c);
+    let svg = '';
+    for (let row = -7; row <= 7; row++) for (let col = -7; col <= 7; col++) {
+      const p = [col * 7.6 + (mod(row, 2) ? 3.8 : 0), row * 6.6 + 4];
+      if (!inPoly(p, S)) continue;
+      let d = Infinity;
+      for (let i = 0; i < 10; i++) d = Math.min(d, segDist(p, S[i], S[(i + 1) % 10]));
+      const K = len(sub(p, c)) / 49;
+      svg += `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(1.05 + 2.55 * clamp(d / 11))}" fill="currentColor" style="opacity:clamp(0, calc((var(--fill, 1) * 1.6 - ${f(K * .6)}) * 3), 1)"/>`;
+    }
+    def({ name: 'Halftone star', family: 'star', feel: 'mechanical',
+      note: 'A star made of points of different weight, the way a model sees an image: density, signal, data.',
+      svg, particle: `<circle r="3.6" fill="currentColor"/>`, anchors: [c, ...[0, 72, 144, 216, 288].map((a) => pt(a, 24, c))] });
+  }
+
+  // 9 — Breakout
+  {
+    const O = [0, 3], r = 33;
+    const S = starPts(21, 9, O, 36);
+    S[0] = pt(36, 47, O);                       // one point reaches out through the gap
+    const svg = line(`M${P(pt(58, r, O))}A${r} ${r} 0 1 1 ${P(pt(14, r, O))}`, 6.5) + fill(rounded(S, 1.2));
+    def({ name: 'Breakout', family: 'star', feel: 'mechanical',
+      note: 'Europe\'s ring, opened by one point of the star reaching through it.',
+      svg, particle: MINI_STAR, anchors: [...Array(12).keys()].map((i) => pt(i * 30, r, O)) });
+  }
+
+  // 10 — Negative star
+  {
+    const c = [0, 2], R = 40;
+    const hit = (a, b) => {          // where segment a→b leaves the circle
+      const d = sub(b, a), m = sub(a, c);
+      const A = d[0] ** 2 + d[1] ** 2, Bq = 2 * (m[0] * d[0] + m[1] * d[1]), C = m[0] ** 2 + m[1] ** 2 - R * R;
+      return add(a, mul(d, (-Bq + Math.sqrt(Bq * Bq - 4 * A * C)) / (2 * A)));
+    };
+    let svg = '';
+    for (let i = 0; i < 5; i++) {
+      const I = pt(36 + 72 * i, 19, c), A = hit(I, pt(72 * i, 56, c)), B = hit(I, pt(72 * (i + 1), 56, c));
+      const q1 = add(I, mul(norm(sub(A, I)), 3)), q2 = add(I, mul(norm(sub(B, I)), 3));
+      svg += fill(`M${P(q1)}L${P(A)}A${R} ${R} 0 0 1 ${P(B)}L${P(q2)}Q${P(I)} ${P(q1)}Z`);
+    }
+    def({ name: 'Negative star', family: 'star', feel: 'mechanical',
+      note: 'Nothing is drawn: the star is the space between five parts of one whole.',
+      svg, particle: MINI_STAR, anchors: [36, 108, 180, 252, 324].map((a) => pt(a, 30, c)) });
+  }
+
+  // 11 — Attention ring
+  {
+    const N = [...Array(12).keys()].map((i) => pt(i * 30, 36));
+    const chords = [[6, 4], [8, 2.6], [4, 1.8], [10, 1.2]];
+    let svg = '';
+    chords.forEach(([j, w], k) => {
+      const ctl = mul(mix(N[1], N[j], .5), .35);
+      svg += line(`M${P(N[1])}Q${P(ctl)} ${P(N[j])}`, w, stage(k * .12, 2));
+    });
+    N.forEach((p, i) => { svg += dot(p, i === 1 ? 6.8 : 4.6); });
+    def({ name: 'Attention ring', family: 'node', feel: 'mechanical',
+      note: 'The EU ring of twelve as tokens, one attending to the others. The attention weights become line weights.',
+      svg, particle: DOT, anchors: N.map((p, i) => [...p, i === 1 ? 6.8 / 4.4 : 4.6 / 4.4]) });
+  }
+
+  // 12 — Constellation
+  {
+    const N = [[-38, 20, 5], [-18, -12, 4], [4, 4, 8], [24, -34, 4.5], [38, 14, 5.5]];
+    const E = [[0, 1, 3], [1, 2, -2.5], [2, 3, 2], [2, 4, -3]];
+    let svg = '';
+    E.forEach(([a, b, bend], k) => {
+      const A = N[a], B = N[b], m = mix(A, B, .5), n = norm([-(B[1] - A[1]), B[0] - A[0]]);
+      svg += line(`M${P(A)}Q${P(add(m, mul(n, bend)))} ${P(B)}`, 2.4, stage(k * .15, 2.2));
+    });
+    N.forEach(([x, y, r]) => { svg += dot([x, y], r); });
+    def({ name: 'Constellation', family: 'node', feel: 'human',
+      note: 'Five points joined by hand. A network, and the oldest way of finding a star.',
+      svg, particle: DOT, anchors: N.map(([x, y, r]) => [x, y, r / 4.4]) });
+  }
+
+  // 13 — Layers
+  {
+    const cols = [[[-32, -15], [-32, 15]], [[0, -28], [0, 0], [0, 28]], [[32, -15], [32, 15]]];
+    let svg = '';
+    for (let l = 0; l < 2; l++) for (const a of cols[l]) for (const b of cols[l + 1]) svg += line(`M${P(a)}L${P(b)}`, 2.6, stage(l * .4, 1.7));
+    const nodes = cols.flat();
+    nodes.forEach((p) => { svg += dot(p, 6.2); });
+    def({ name: 'Layers', family: 'node', feel: 'mechanical',
+      note: 'Two, three, two: a neural network reduced to its twelve connections.',
+      svg, particle: DOT, anchors: nodes.map((p) => [...p, 6.2 / 4.4]) });
+  }
+
+  // 14 — Language tree
+  {
+    const J2 = [-6, 12], J3 = [10, -8];
+    const T = [[-40, -6], [-22, -34], [4, -42], [30, -32], [42, -6]];
+    const segs = [[[-2, 44], J2, 6.5, 3, 0], [J2, T[0], 4, -5, .3], [J2, J3, 5, 2, .3], [J2, T[1], 3.6, -3, .45],
+      [J3, T[2], 3.6, -2, .6], [J3, T[3], 3.6, 2, .6], [J3, T[4], 3.6, 3, .6]];
+    let svg = '';
+    for (const [a, b, w, bend, d0] of segs) {
+      const m = mix(a, b, .5), n = norm([-(b[1] - a[1]), b[0] - a[0]]);
+      svg += line(`M${P(a)}Q${P(add(m, mul(n, bend)))} ${P(b)}`, w, stage(d0, 2.6));
+    }
+    T.forEach((p) => { svg += dot(p, 5); });
+    def({ name: 'Language tree', family: 'node', feel: 'human',
+      note: 'European languages grow from shared roots. Every branch ends in a node.',
+      svg, particle: DOT, anchors: [...T.map((p) => [...p, 5 / 4.4]), [-2, 40, .8]] });
+  }
+
+  // 15 — Many into one
+  {
+    const ys = [-30, -15, 0, 15, 30], node = [26, 0];
+    let svg = '';
+    ys.forEach((y, k) => { svg += line(`M-36 ${y}C-10 ${y} 6 0 ${P(node)}`, 3, stage(k * .06, 1.6)); });
+    ys.forEach((y) => { svg += dot([-36, y], 4); });
+    svg += dot(node, 10.5);
+    def({ name: 'Many into one', family: 'node', feel: 'mechanical',
+      note: 'Many voices, one model: five lines merging into a single node.',
+      svg, particle: DOT, anchors: [...ys.map((y) => [-36, y, 4 / 4.4]), [...node, 10.5 / 4.4]] });
+  }
+
+  // 16 — Dot dot star
+  {
+    const S = [17, -17];
+    const svg = dot([-30, 24], 6) + dot([-11, 6], 7) + fill(rounded(starPts(23, 9.5, S), 2));
+    def({ name: 'Dot dot star', family: 'node', feel: 'human',
+      note: 'The typing ellipsis completes itself: thinking ends in a star.',
+      svg, particle: DOT, anchors: [[-30, 24, 6 / 4.4], [-11, 6, 7 / 4.4], [...S, 1.6]] });
+  }
+
+  // 17 — Open O
+  {
+    const r = 30, a0 = 80, a1 = 380;
+    const d = `M${P(pt(a0, r))}A${r} ${r} 0 1 1 ${P(pt(a1 - 360, r))}`;
+    const bead = pt(50, r);
+    const anchors = [...Array(10).keys()].map((k) => [...pt(a0 + k * (a1 - a0) / 9, r), 1.3]);
+    def({ name: 'Open O', family: 'node', feel: 'mechanical',
+      note: 'The O of Open, with a token passing through the gap.',
+      svg: line(d, 11) + dot(bead, 6), particle: DOT, anchors: [...anchors, [...bead, 6 / 4.4]] });
+  }
+
+  // 18 — Grid E
+  {
+    const g = (x, y) => [x * 30, y * 30];
+    const d1 = `M${P(g(1, -1))}L${P(g(-1, -1))}L${P(g(-1, 1))}L${P(g(1, 1))}`, d2 = `M${P(g(-1, 0))}L${P(g(0, 0))}`;
+    let svg = line(d1, 5) + line(d2, 5, stage(.3, 1.6));
+    const nodes = [];
+    for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
+      nodes.push(g(x, y));
+      svg += x === 1 && y === 0
+        ? `<circle cx="30" cy="0" r="5.2" ${stroke(3)} pathLength="1" class="oe-d" style="${stage(.5, 2)}"/>`
+        : dot(g(x, y), 6.5);
+    }
+    def({ name: 'Grid E', family: 'node', feel: 'mechanical',
+      note: 'E for Europe on a three-by-three grid of nodes. One node is left open.',
+      svg, particle: DOT, anchors: nodes.map((p) => [...p, 6.5 / 4.4]) });
+  }
+
+  // 19 — Unfolding
+  {
+    const end = 8.17, phi = -Math.PI / 4 - end;
+    const at = (t) => { const r = 3 + 5 * t; return [r * Math.cos(t + phi), r * Math.sin(t + phi)]; };
+    const samples = [];
+    for (let t = 1.2; t < end; t += .18) samples.push(at(t));
+    samples.push(at(end));
+    const N = [[1.2, 2.2], [2.6, 2.8], [4, 3.6], [5.5, 4.6], [6.9, 6], [end, 8.4]].map(([t, r]) => [...at(t), r]);
+    const svg = line(smooth(samples), 2.6) + N.map(([x, y, r]) => dot([x, y], r)).join('');
+    def({ name: 'Unfolding', family: 'node', feel: 'human',
+      note: 'A thought unfolding token by token, each one a little larger than the last.',
+      svg, particle: DOT, anchors: N.map(([x, y, r]) => [x, y, r / 4.4]) });
+  }
+
+  // 20 — Woven twelve
+  {
+    const N = [...Array(12).keys()].map((i) => pt(i * 30, 40));
+    const order = [...Array(13).keys()].map((k) => N[(k * 5) % 12]);
+    const svg = line('M' + order.map(P).join('L'), 1.9) + N.map((p) => dot(p, 3.6)).join('');
+    def({ name: 'Woven twelve', family: 'node', feel: 'mechanical',
+      note: 'Twelve nodes, each linked to the one five steps ahead: the EU ring woven into a network.',
+      svg, particle: DOT, anchors: N.map((p) => [...p, 3.6 / 4.4]) });
+  }
+
+  LOGOS.forEach((L, i) => {
+    L.n = i + 1;
+    L.anchors = L.anchors.map((a) => [a[0], a[1], a[2] ?? 1, a[3] ?? 0]);
+    L.sorted = L.anchors.slice().sort((a, b) => angOf(a) - angOf(b));
+  });
+
+  /* ---------- styles for the draw-in classes ---------- */
+  const css = document.createElement('style');
+  css.textContent = `
+    .oe-d { --k: clamp(0, calc((var(--draw, 1) - var(--d0, 0)) * var(--sp, 1)), 1);
+            stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--k)); opacity: calc(var(--k) * 40); }
+    .oe-f { opacity: var(--fill, 1); }`;
+  document.head.appendChild(css);
+
+  /* ---------- animated instance ---------- */
+  const marks = new Set();
+  let current = 0, uid = 0;
+  const NS = 'http://www.w3.org/2000/svg';
+
+  class Mark {
+    constructor(el, idx = null) {
+      this.idx = idx;
+      const fid = 'oe-goo' + uid++;
+      el.innerHTML = `<svg viewBox="-50 -50 100 100" style="overflow:visible;display:block;width:100%;height:100%">
+        <defs><filter id="${fid}" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="2.6"/>
+          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7"/></filter></defs>
+        <g class="lay"><g class="mk"></g><g class="ch"></g><g class="pt"></g></g></svg>`;
+      this.fid = fid;
+      this.lay = el.querySelector('.lay');
+      this.mk = el.querySelector('.mk');
+      this.parts = [...Array(12)].map(() => el.querySelector('.pt').appendChild(document.createElementNS(NS, 'g')));
+      this.chords = [...Array(6)].map(() => {
+        const p = el.querySelector('.ch').appendChild(document.createElementNS(NS, 'path'));
+        p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '1.3');
+        p.setAttribute('stroke-linecap', 'round'); p.setAttribute('pathLength', '1'); p.setAttribute('stroke-dasharray', '1 1');
+        return p;
+      });
+      this.phase = 'idle'; this.u = 0; this.theta = 0; this.waiters = [];
+      marks.add(this);
+      this.draw(performance.now());
+    }
+    get logo() { return LOGOS[this.idx ?? current]; }
+    get human() { return this.logo.feel === 'human'; }
+    think() {
+      if (this.phase === 'open' || this.phase === 'think') return;
+      const start = this.phase === 'close' ? 1 - this.u : 0;
+      this.phase = 'open'; this.dur = this.human ? 900 : 800;
+      this.t0 = performance.now() - start * this.dur;
+      this.plan();
+    }
+    settle() {
+      return new Promise((res) => {
+        if (this.phase === 'idle') return res();
+        this.waiters.push(res);
+        if (this.phase === 'close') return;
+        const start = this.phase === 'open' ? 1 - this.u : 0;
+        this.phase = 'close'; this.dur = this.human ? 1600 : 1400;
+        this.t0 = performance.now() - start * this.dur;
+        this.plan();
+      });
+    }
+    // Which ring particle lands on which anchor: walk both clockwise from the top.
+    plan() {
+      const lg = this.logo, n = lg.sorted.length;
+      const rel = [...Array(12).keys()].map((i) => mod(i * TAU / 12 + this.theta, TAU));
+      const idx = [...Array(12).keys()].sort((a, b) => rel[a] - rel[b]);
+      this.order = []; this.assign = [];
+      idx.forEach((i, o) => { this.order[i] = o; this.assign[i] = lg.sorted[Math.floor(o * n / 12)]; });
+    }
+    destroy() { marks.delete(this); }
+
+    draw(now) {
+      const lg = this.logo;
+      if (lg !== this._lg) {
+        this._lg = lg;
+        this.mk.innerHTML = lg.svg;
+        this.parts.forEach((g) => { g.innerHTML = lg.particle; });
+        this.plan();
+        this._idle = false;
+      }
+      if (this.phase === 'open' || this.phase === 'close') {
+        this.u = clamp((now - this.t0) / this.dur);
+        if (this.u >= 1) {
+          if (this.phase === 'open') this.phase = 'think';
+          else { this.phase = 'idle'; this.waiters.splice(0).forEach((r) => r()); }
+        }
+      }
+      const ph = this.phase, u = this.u, human = this.human;
+      if (ph === 'idle' && this._idle) return;
+
+      const p = ph === 'idle' ? 0 : ph === 'think' ? 1 : ph === 'open' ? u : 1 - u, q = 1 - p;
+      const wave = ph === 'think' ? 1 : ph === 'open' ? u : ph === 'close' ? clamp(1 - u * 3) : 0;
+      const omega = ph === 'idle' ? 0 : ph === 'close' ? BASE * (human ? 1 + 2 * u : 1 - u) : BASE * (human ? 1 : .8);
+      const dt = Math.min(50, now - (this.last || now)); this.last = now;
+      this.theta = ph === 'idle' ? 0 : this.theta + omega * dt;
+
+      // The mark: strokes draw in, then fills arrive.
+      const fillT = clamp((q - .55) / .35), drawT = clamp((q - .35) / .5);
+      const ms = human ? lerp(.82, 1, outBack(fillT)) : 1;
+      this.mk.style.setProperty('--fill', fillT.toFixed(3));
+      this.mk.style.setProperty('--draw', drawT.toFixed(3));
+      this.mk.setAttribute('transform', `scale(${ms.toFixed(4)})`);
+      this.mk.style.display = fillT <= 0 && drawT <= 0 ? 'none' : '';
+
+      // The ring: twelve particles travelling between the EU circle and the mark's anchors.
+      const pos = [];
+      for (let i = 0; i < 12; i++) {
+        const a = -Math.PI / 2 + i * TAU / 12 + this.theta;
+        const r0 = [Math.cos(a) * RING, Math.sin(a) * RING], an = this.assign[i];
+        const st = this.order[i] / 12 * (human ? .25 : .32) + (human ? rnd(i, 7) * .1 : 0);
+        const l = ease(clamp((q - st) / .45));
+        let x, y;
+        if (human) {   // swoop along a curve
+          const m = mix(r0, an, .5), c = Math.cos(.6), s = Math.sin(.6);
+          const ctl = mul([m[0] * c - m[1] * s, m[0] * s + m[1] * c], 1.15);
+          x = (1 - l) ** 2 * r0[0] + 2 * (1 - l) * l * ctl[0] + l * l * an[0];
+          y = (1 - l) ** 2 * r0[1] + 2 * (1 - l) * l * ctl[1] + l * l * an[1];
+        } else [x, y] = mix(r0, an, l);
+        pos.push([x, y]);
+        let rot = 0;
+        if (lg.radial) {
+          const from = a * 180 / Math.PI + 90, to = an[3] + 360 * Math.round((from - an[3]) / 360);
+          rot = lerp(from, to, l);
+        }
+        let op = ph === 'idle' ? 0 : 1 - clamp((q - .8) / .18);
+        if (lg.family === 'star') op *= lerp(1, lerp(.35, 1, .5 + .5 * Math.cos(i * TAU / 12 - now / 280)), wave);
+        const g = this.parts[i];
+        g.style.display = op <= .002 ? 'none' : '';
+        g.style.opacity = op.toFixed(3);
+        g.setAttribute('transform', `translate(${f(x)} ${f(y)}) rotate(${f(rot)}) scale(${lerp(1, an[2], l).toFixed(3)})`);
+      }
+
+      // Node marks think out loud: attention chords flicker between tokens.
+      for (let k = 0; k < 6; k++) {
+        const el = this.chords[k];
+        if (lg.family !== 'node' || wave <= 0) { el.style.display = 'none'; continue; }
+        const tt = now / 1100 + (k % 2) * .5, slot = Math.floor(tt), fr = tt - slot, j = k >> 1;
+        const a = Math.floor(rnd(slot * 3 + j, 11 + k % 2) * 12), b = (a + 3 + Math.floor(rnd(slot * 3 + j, 23 + k % 2) * 7)) % 12;
+        const pa = pos[a], pb = pos[b], ctl = mul(mix(pa, pb, .5), .3);
+        el.style.display = '';
+        el.setAttribute('d', `M${P(pa)}Q${P(ctl)} ${P(pb)}`);
+        el.style.strokeDashoffset = (1 - Math.min(1, fr * 3)).toFixed(3);
+        el.style.opacity = (.5 * Math.sin(Math.PI * fr) * wave).toFixed(3);
+      }
+
+      // Hand-made marks merge like liquid on the way in and out.
+      const goo = lg.goo && (ph === 'open' || ph === 'close') ? Math.sin(Math.PI * clamp((q - .15) / .75)) : 0;
+      if (goo > .02) this.lay.setAttribute('filter', `url(#${this.fid})`);
+      else this.lay.removeAttribute('filter');
+
+      this._idle = ph === 'idle';
+    }
+  }
+
+  (function loop(now) { marks.forEach((m) => m.draw(now)); requestAnimationFrame(loop); })(performance.now());
+
+  global.OE = {
+    LOGOS, Mark,
+    get current() { return current; },
+    setCurrent(i) { current = mod(i, LOGOS.length); },
+    svg: (i) => `<svg viewBox="-50 -50 100 100" style="overflow:visible;display:block;width:100%;height:100%">${LOGOS[i].svg}</svg>`,
+  };
+})(window);
