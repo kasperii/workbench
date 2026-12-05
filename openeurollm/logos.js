@@ -662,9 +662,126 @@
       svg, particle: DOT, anchors: nodeAnchors([root, ...L1, ...L2]) });
   }
 
+  /* ================================================================ *
+   * Round 4 — the ring of twelve is the logo; the character inside    *
+   * changes between the EU's official languages.                      *
+   * ================================================================ */
+  const LANGS = [
+    ['Å', 'å', 'Swedish'], ['Ω', 'ω', 'Greek'], ['Ł', 'ł', 'Polish'], ['Ñ', 'ñ', 'Spanish'], ['Ж', 'ж', 'Bulgarian'],
+    ['Ü', 'ü', 'German'], ['Ő', 'ő', 'Hungarian'], ['Ç', 'ç', 'French'], ['Æ', 'æ', 'Danish'], ['Ř', 'ř', 'Czech'],
+    ['Ã', 'ã', 'Portuguese'], ['Ħ', 'ħ', 'Maltese'], ['Ä', 'ä', 'Finnish'], ['Ș', 'ș', 'Romanian'], ['Ā', 'ā', 'Latvian'],
+    ['Đ', 'đ', 'Croatian'], ['Á', 'á', 'Irish'], ['Ė', 'ė', 'Lithuanian'], ['Õ', 'õ', 'Estonian'], ['Ľ', 'ľ', 'Slovak'],
+    ['È', 'è', 'Italian'], ['Č', 'č', 'Slovenian'], ['IJ', 'ij', 'Dutch'], ['W', 'w', 'English'],
+  ];
+  const SANS = 'ui-sans-serif, -apple-system, system-ui, Segoe UI, Inter, Roboto, Arial, sans-serif';
+  const SERIF = 'Iowan Old Style, Palatino, Palatino Linotype, Book Antiqua, Georgia, serif';
+  const PERIOD = 2600;
+  const ring12 = ringDots();
+  // Which glyph is showing: advances once per answer (inst.turn) and, unless the instance is still, slowly at rest.
+  function cycle(inst, n, now) {
+    const s = inst.glyph || (inst.glyph = { idx: -1, prev: 0, at: -1e9 });
+    const idx = mod((inst.turn || 0) + (inst.still ? 0 : Math.floor(now / PERIOD)), n);
+    if (s.idx === -1) s.idx = s.prev = idx;
+    if (idx !== s.idx) { s.prev = s.idx; s.idx = idx; s.at = now; }
+    return { cur: s.idx, prev: s.prev, k: ease(clamp((now - s.at) / 380)) };
+  }
+  const glyph = (ch, o = {}) => {
+    const { size = 38, weight = 600, family = SANS, y = 0, op = 1, sy = 1, style = 'fill:currentColor' } = o;
+    return `<text transform="translate(0 ${f(y)}) scale(1 ${f(sy)})" font-size="${size}" font-weight="${weight}" font-family="${family}" text-anchor="middle" dominant-baseline="central" style="${style}" opacity="${f(op)}">${ch}</text>`;
+  };
+  // Slide-and-fade from the previous glyph to the current one.
+  const slide = (prev, cur, k, o) => (k < 1 ? glyph(prev, { ...o, op: 1 - k, y: (o.y || 0) - k * 6 }) : '') + glyph(cur, { ...o, op: k, y: (o.y || 0) + (1 - k) * 6 });
+  const flicker = (col, o) => (now) => glyph(LANGS[Math.floor(now / 110) % LANGS.length][col], o);
+  const langTile = (o) => ({ group: 'letters', family: 'star', particle: DOT, anchors: ringAnchors(), ...o });
+
+  // 45 — Twelve and one
+  def(langTile({ name: 'Twelve and one', feel: 'mechanical',
+    note: 'The ring of twelve is the logo. Inside it, one character from one of the 24 official languages, a new one with every answer.',
+    frame: (now, E, inst) => {
+      const { cur, prev, k } = cycle(inst, LANGS.length, now);
+      inst.caption = `${LANGS[cur][0]} · ${LANGS[cur][2]}`;
+      return ring12 + `<g class="oe-f">${slide(LANGS[prev][0], LANGS[cur][0], k, { size: 38, weight: 650, y: 1 })}</g>`;
+    },
+    thinkGlyph: flicker(0, { size: 34, weight: 650, y: 1 }) }));
+
+  // 46 — Lowercase
+  def(langTile({ name: 'Lowercase', feel: 'human',
+    note: 'The same idea in lowercase: friendlier, closer to how people actually write in a chat.',
+    frame: (now, E, inst) => {
+      const { cur, prev, k } = cycle(inst, LANGS.length, now);
+      inst.caption = `${LANGS[cur][1]} · ${LANGS[cur][2]}`;
+      return ring12 + `<g class="oe-f">${slide(LANGS[prev][1], LANGS[cur][1], k, { size: 46, weight: 500, y: -2 })}</g>`;
+    },
+    thinkGlyph: flicker(1, { size: 40, weight: 500, y: -2 }) }));
+
+  // 47 — Split-flap
+  def(langTile({ name: 'Split-flap', feel: 'mechanical',
+    note: 'A departure-board tile, from European railway stations, flipping between languages inside the ring.',
+    frame: (now, E, inst) => {
+      const { cur, prev, k } = cycle(inst, LANGS.length, now);
+      inst.caption = `${LANGS[cur][0]} · ${LANGS[cur][2]}`;
+      const first = k < .5, ch = LANGS[first ? prev : cur][0], sy = first ? 1 - k * 2 : (k - .5) * 2;
+      return ring12 + `<g class="oe-f"><rect x="-17" y="-21" width="34" height="42" rx="5" fill="currentColor"/>` +
+        glyph(ch, { size: ch.length > 1 ? 22 : 30, weight: 700, y: 1, sy: Math.max(.02, sy), style: 'fill:var(--bg, #fff)' }) +
+        `<path d="M-17 0H17" style="stroke:var(--bg, #fff)" stroke-width="1.6"/></g>`;
+    },
+    thinkGlyph: (now) => `<rect x="-17" y="-21" width="34" height="42" rx="5" fill="currentColor"/>` +
+      glyph(LANGS[Math.floor(now / 110) % LANGS.length][0].slice(0, 2), { size: 26, weight: 700, y: 1, style: 'fill:var(--bg, #fff)' }) }));
+
+  // 48 — Serif
+  def(langTile({ name: 'Serif', feel: 'human',
+    note: 'Geometric dots around a classical serif letter: the ring of the flag meets European type, from Gutenberg to Garamond.',
+    frame: (now, E, inst) => {
+      const { cur, prev, k } = cycle(inst, LANGS.length, now);
+      inst.caption = `${LANGS[cur][0]} · ${LANGS[cur][2]}`;
+      return ring12 + `<g class="oe-f">${slide(LANGS[prev][0], LANGS[cur][0], k, { size: 42, weight: 400, family: SERIF, y: 2 })}</g>`;
+    },
+    thinkGlyph: flicker(0, { size: 38, weight: 400, family: SERIF, y: 2 }) }));
+
+  // 49 — A voice in the ring
+  def(langTile({ name: 'A voice in the ring', feel: 'mechanical',
+    note: 'Eleven dots and one letter in the top position: one language speaking at a time, the rest listening.',
+    frame: (now, E, inst) => {
+      const { cur, prev, k } = cycle(inst, LANGS.length, now);
+      inst.caption = `${LANGS[cur][0]} · ${LANGS[cur][2]}`;
+      return R12.slice(1).map((p) => dot(p, 4.3)).join('') +
+        `<g class="oe-f">${slide(LANGS[prev][0], LANGS[cur][0], k, { size: 17, weight: 700, y: -40 })}</g>`;
+    },
+    thinkGlyph: () => '' }));
+
+  // 50 — Diacritics
+  {
+    const ln = (d, w = 6.5) => `<path d="${d}" ${stroke(w)}/>`;
+    const DIA = [
+      [dot([-10, 0], 6) + dot([10, 0], 6), 'Diaeresis: German, Finnish, Swedish, Estonian'],
+      [`<circle r="10" fill="none" stroke="currentColor" stroke-width="5.5"/>`, 'Ring: Swedish, Danish, Czech'],
+      [ln('M-7 12L8 -13'), 'Acute: Spanish, Irish, Czech, Hungarian'],
+      [ln('M-14 -8L0 8L14 -8'), 'Caron: Czech, Slovak, Slovenian, Croatian, Latvian, Lithuanian'],
+      [ln('M-16 4C-11 -6 -5 -6 0 0S11 6 16 -4'), 'Tilde: Spanish, Portuguese, Estonian'],
+      [ln('M-14 10L-3 -13M3 10L14 -13'), 'Double acute: Hungarian'],
+      [ln('M-2 -16V-3C10 -3 11 12 -6 13'), 'Cedilla: French, Portuguese'],
+      [ln('M6 -15C-8 -9 -9 9 7 13'), 'Ogonek: Polish, Lithuanian'],
+      [ln('M-14 8L0 -8L14 8'), 'Circumflex: French, Portuguese, Romanian'],
+      [ln('M-15 0H15'), 'Macron: Latvian, Lithuanian'],
+      [ln('M-13 -8C-10 12 10 12 13 -8'), 'Breve: Romanian, Bulgarian'],
+      [ln('M7 12L-8 -13'), 'Grave: Italian, French'],
+      [dot([0, 0], 8), 'Dot above: Polish, Lithuanian, Maltese'],
+      [ln('M-11 14L11 -14'), 'Stroke: Polish, Croatian, Danish'],
+    ];
+    const g = (m, s, op) => `<g transform="scale(${f(s)})" opacity="${f(op)}">${m}</g>`;
+    def(langTile({ name: 'Diacritics', feel: 'mechanical',
+      note: 'Not the letters but the marks that make each language its own: umlaut, ring, caron, ogonek… drawn, not typed.',
+      frame: (now, E, inst) => {
+        const { cur, prev, k } = cycle(inst, DIA.length, now);
+        inst.caption = DIA[cur][1];
+        return ring12 + `<g class="oe-f">${k < 1 ? g(DIA[prev][0], 1.1 - k * .4, 1 - k) : ''}${g(DIA[cur][0], .7 + k * .4, k)}</g>`;
+      },
+      thinkGlyph: (now) => g(DIA[Math.floor(now / 110) % DIA.length][0], 1, 1) }));
+  }
+
   LOGOS.forEach((L, i) => {
     L.group = L.group || L.family;
-    if (L.frame) L.svg = L.frame(0, 1);
+    if (L.frame) L.svg = L.frame(0, 1, {});
     L.n = i + 1;
     L.anchors = L.anchors.map((a) => [a[0], a[1], a[2] ?? 1, a[3] ?? 0]);
     L.sorted = L.anchors.slice().sort((a, b) => angOf(a) - angOf(b));
@@ -684,17 +801,19 @@
   const NS = 'http://www.w3.org/2000/svg';
 
   class Mark {
-    constructor(el, idx = null) {
+    constructor(el, idx = null, opts = {}) {
       this.idx = idx;
+      this.still = !!opts.still; this.turn = opts.turn || 0;
       const fid = 'oe-goo' + uid++;
       el.innerHTML = `<svg viewBox="-50 -50 100 100" style="overflow:visible;display:block;width:100%;height:100%">
         <defs><filter id="${fid}" x="-40%" y="-40%" width="180%" height="180%">
           <feGaussianBlur in="SourceGraphic" stdDeviation="2.6"/>
           <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7"/></filter></defs>
-        <g class="lay"><g class="mk"></g><g class="ch"></g><g class="pt"></g></g></svg>`;
+        <g class="lay"><g class="mk"></g><g class="tc"></g><g class="ch"></g><g class="pt"></g></g></svg>`;
       this.fid = fid;
       this.lay = el.querySelector('.lay');
       this.mk = el.querySelector('.mk');
+      this.tc = el.querySelector('.tc');
       this.parts = [...Array(12)].map(() => el.querySelector('.pt').appendChild(document.createElementNS(NS, 'g')));
       this.chords = [...Array(6)].map(() => {
         const p = el.querySelector('.ch').appendChild(document.createElementNS(NS, 'path'));
@@ -721,6 +840,7 @@
         this.waiters.push(res);
         if (this.phase === 'close') return;
         const start = this.phase === 'open' ? 1 - this.u : 0;
+        this.turn++;                          // a new answer: marks with changing glyphs move on
         this.phase = 'close'; this.dur = this.human ? 1600 : 1400;
         this.t0 = performance.now() - start * this.dur;
         this.plan();
@@ -740,6 +860,7 @@
       const lg = this.logo;
       if (lg !== this._lg) {
         this._lg = lg;
+        this.glyph = null;
         this.mk.innerHTML = lg.svg;
         this.parts.forEach((g, i) => { g.innerHTML = Array.isArray(lg.particle) ? lg.particle[i] : lg.particle; });
         this.plan();
@@ -769,7 +890,7 @@
       this.mk.setAttribute('transform', `scale(${ms.toFixed(4)})`);
       this.mk.style.display = fillT <= 0 && drawT <= 0 ? 'none' : '';
       // Animated marks get more agitated as they dissolve into thought.
-      if (lg.frame && this.mk.style.display !== 'none') this.mk.innerHTML = lg.frame(now, 1 + 2.5 * (1 - clamp((q - .4) / .6)));
+      if (lg.frame && this.mk.style.display !== 'none') this.mk.innerHTML = lg.frame(now, 1 + 2.5 * (1 - clamp((q - .4) / .6)), this);
 
       // The ring: twelve particles travelling between the EU circle and the mark's anchors.
       const pos = [];
@@ -811,6 +932,13 @@
         el.style.strokeDashoffset = (1 - Math.min(1, fr * 3)).toFixed(3);
         el.style.opacity = (.5 * Math.sin(Math.PI * fr) * wave).toFixed(3);
       }
+
+      // Marks with changing glyphs flick through languages while thinking.
+      if (lg.thinkGlyph && wave > 0) {
+        this.tc.style.display = '';
+        this.tc.innerHTML = lg.thinkGlyph(now);
+        this.tc.style.opacity = (.55 * wave).toFixed(3);
+      } else this.tc.style.display = 'none';
 
       // Hand-made marks merge like liquid on the way in and out.
       const goo = lg.goo && (ph === 'open' || ph === 'close') ? Math.sin(Math.PI * clamp((q - .15) / .75)) : 0;

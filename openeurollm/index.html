@@ -158,11 +158,11 @@
 <script>
 /* Chat mockup around the twenty candidate marks (logos.js). */
 const params = new URLSearchParams(location.search);
-OE.setCurrent((+(params.get('logo') || localStorage.getItem('oellm-mark') || 41)) - 1);
+OE.setCurrent((+(params.get('logo') || localStorage.getItem('oellm-mark') || 45)) - 1);
 
 const brand = new OE.Mark(document.getElementById('brand'));
 const toast = document.getElementById('toast');
-let toastT, demoT, busy = false;
+let toastT, demoT, busy = false, answers = 0;
 function showToast(txt) {
   toast.textContent = txt; toast.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('show'), 2200);
@@ -244,7 +244,7 @@ form.addEventListener('submit', async (e) => {
   thread.appendChild(b);
   scrollDown();
 
-  const avatar = new OE.Mark(b.querySelector('.avatar'));
+  const avatar = new OE.Mark(b.querySelector('.avatar'), null, { still: true, turn: answers++ });
   brand.think(); avatar.think();
   await sleep(2600 + Math.random() * 1800);
 
