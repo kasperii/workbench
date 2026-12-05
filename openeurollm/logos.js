@@ -902,6 +902,57 @@
     note: 'The traced tree with heavier lines and dots, and without the two small shoots, so it holds up at small sizes.',
     svg: knowledgeTree(5, 4.4, false), particle: DOT, anchors: ktAnchors(4.4) });
 
+  /* ================================================================ *
+   * Round 6 — oe: o and e joined, like the ligature œ                 *
+   * ================================================================ */
+  const ring12dots = (r = 4) => [...Array(12).keys()].map((i) => pt(i * 30, 41)).map((p) => dot(p, r)).join('');
+  const ring12anchors = (r = 4) => [...Array(12).keys()].map((i) => [...pt(i * 30, 41), r / 4.4]);
+  // Traced from the drawing, in writing order: round the o, through the join, round the e's eye, out along the tail.
+  const OE_S = .062, OEp = (x, y) => [(x - 722) * OE_S, (y - 698) * OE_S];
+  const OE_TRACE = [[770, 600], [690, 525], [560, 495], [420, 520], [310, 600], [265, 720], [305, 850], [420, 935], [560, 955],
+    [690, 910], [775, 815], [815, 715], [880, 600], [960, 490], [1050, 440], [1125, 470], [1135, 555], [1060, 630], [940, 670],
+    [845, 715], [820, 800], [880, 860], [1000, 860], [1110, 810], [1180, 750]].map(([x, y]) => OEp(x, y));
+  // A calmer version: rounder o, smaller raised e, and a tail aimed at the three o'clock dot.
+  const OE_CLEAN = [[4, -5], [-3, -11], [-13, -13], [-23, -8], [-27, 2], [-23, 12], [-12, 17], [-1, 13], [4, 4], [9, -6], [16, -13],
+    [23, -10], [23, -3], [15, 1], [6, 3], [5, 10], [11, 15], [20, 14], [30, 6]];
+  const writeIn = stage(.1, 1.25);
+
+  // 57 — oe, traced
+  def({ name: 'oe, traced', group: 'oe', family: 'star', feel: 'human',
+    note: 'Your drawing: o and e for Open Euro, written in one stroke inside the ring of twelve. And œ is a real European letter, as in the French cœur.',
+    svg: line(smooth(OE_TRACE), 5.2, writeIn) + ring12dots(), particle: DOT, anchors: ring12anchors() });
+
+  // 58 — œ, geometric
+  {
+    const a = 50 * Math.PI / 180, end = [14 + 12 * Math.cos(a), 2 + 12 * Math.sin(a)];
+    def({ name: 'œ, geometric', group: 'oe', family: 'star', feel: 'mechanical',
+      note: 'The ligature built from a true circle and an e on the same line. Calm and mechanical, like a typeface.',
+      svg: `<circle cx="-11" cy="2" r="15" ${stroke(5)} pathLength="1" class="oe-d" style="${writeIn}"/>` +
+        line(`M2 2H26A12 12 0 1 0 ${P(end)}`, 5, stage(.35, 1.6)) + ring12dots(),
+      particle: DOT, anchors: ring12anchors() });
+  }
+
+  // 59 — oe, one line
+  def({ name: 'oe, one line', group: 'oe', family: 'star', feel: 'human',
+    note: 'Your oe as one smooth line. The tail of the e reaches for the dot at three o\'clock without touching it, and when thinking ends the letters write themselves.',
+    svg: line(smooth(OE_CLEAN), 4.6, writeIn) + ring12dots(), particle: DOT, anchors: ring12anchors() });
+
+  // 60 — œ, typeset
+  def({ name: 'œ, typeset', group: 'oe', family: 'star', feel: 'human',
+    note: 'The real ligature, set in a classical italic inside the ring.',
+    svg: `<g class="oe-f"><text y="-1" font-size="68" font-style="italic" font-family="${SERIF}" text-anchor="middle" dominant-baseline="central" fill="currentColor">œ</text></g>` + ring12dots(),
+    particle: DOT, anchors: ring12anchors() });
+
+  // 61 — oe, ring only in thought
+  {
+    const big = OE_CLEAN.map((p) => mul(p, 1.35));
+    const samples = catmull(big, 8);
+    const anchors = [...Array(12).keys()].map((k) => [...samples[Math.round(k * (samples.length - 1) / 11)], .9]);
+    def({ name: 'oe, ring in thought', group: 'oe', family: 'star', feel: 'human',
+      note: 'The letters alone at rest. The ring of twelve only appears while it thinks; then the dots fly to the line and write it.',
+      svg: line(smooth(big), 6, stage(.05, 1.15)), particle: DOT, anchors });
+  }
+
   LOGOS.forEach((L, i) => {
     L.group = L.group || L.family;
     if (L.frame) L.svg = L.frame(0, 1, {});
