@@ -173,13 +173,21 @@ function demo() {
   brand.think();
   demoT = setTimeout(() => brand.settle(), 2200);
 }
+// Show the mark at rest first; start thinking after 1.5 s.
+function delayedDemo() {
+  if (busy) return;
+  clearTimeout(demoT);
+  brand.reset();
+  demoT = setTimeout(demo, 1500);
+}
 function setMark(i) {
   OE.setCurrent(i);
   const L = OE.LOGOS[OE.current];
   localStorage.setItem('oellm-mark', L.n);
   showToast(`${String(L.n).padStart(2, '0')} · ${L.name}`);
-  demo();
+  delayedDemo();
 }
+if (params.get('logo')) delayedDemo();   // arriving from the sheet's "In chat" link
 document.getElementById('brand').addEventListener('click', (e) => setMark(OE.current + (e.shiftKey ? -1 : 1)));
 document.addEventListener('keydown', (e) => {
   if ((e.target === input && input.value !== '') || e.metaKey || e.ctrlKey || e.altKey) return;
