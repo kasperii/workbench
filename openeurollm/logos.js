@@ -749,25 +749,31 @@
     },
     thinkGlyph: () => '' }));
 
+  // The accents that make each language its own, as geometry: strokes (with their own weight) and dots.
+  const ACCENTS = [
+    [{ dots: [[-10, 0, 6], [10, 0, 6]] }, 'Diaeresis: German, Finnish, Swedish, Estonian'],
+    [{ lines: ['M0 -10A10 10 0 1 1 0 10A10 10 0 1 1 0 -10'], w: 5.5 }, 'Ring: Swedish, Danish, Czech'],
+    [{ lines: ['M-7 12L8 -13'] }, 'Acute: Spanish, Irish, Czech, Hungarian'],
+    [{ lines: ['M-14 -8L0 8L14 -8'] }, 'Caron: Czech, Slovak, Slovenian, Croatian, Latvian, Lithuanian'],
+    [{ lines: ['M-16 4C-11 -6 -5 -6 0 0S11 6 16 -4'] }, 'Tilde: Spanish, Portuguese, Estonian'],
+    [{ lines: ['M-14 10L-3 -13', 'M3 10L14 -13'] }, 'Double acute: Hungarian'],
+    [{ lines: ['M-2 -16V-3C10 -3 11 12 -6 13'] }, 'Cedilla: French, Portuguese'],
+    [{ lines: ['M6 -15C-8 -9 -9 9 7 13'] }, 'Ogonek: Polish, Lithuanian'],
+    [{ lines: ['M-14 8L0 -8L14 8'] }, 'Circumflex: French, Portuguese, Romanian'],
+    [{ lines: ['M-15 0H15'] }, 'Macron: Latvian, Lithuanian'],
+    [{ lines: ['M-13 -8C-10 12 10 12 13 -8'] }, 'Breve: Romanian, Bulgarian'],
+    [{ lines: ['M7 12L-8 -13'] }, 'Grave: Italian, French'],
+    [{ dots: [[0, 0, 8]] }, 'Dot above: Polish, Lithuanian, Maltese'],
+    [{ lines: ['M-11 14L11 -14'] }, 'Stroke: Polish, Croatian, Danish'],
+  ];
+  // One accent as markup. k scales the weight; with a stage the strokes draw in and the dots fade in.
+  const accent = ([gm], k = 1, st = null) =>
+    (gm.lines || []).map((d) => st === null ? `<path d="${d}" ${stroke((gm.w || 6.5) * k)}/>` : line(d, (gm.w || 6.5) * k, st)).join('') +
+    (gm.dots || []).map(([x, y, r]) => st === null ? `<circle cx="${x}" cy="${y}" r="${f(r * k)}" fill="currentColor"/>` : dot([x, y], r * k)).join('');
+
   // 50 — Diacritics
   {
-    const ln = (d, w = 6.5) => `<path d="${d}" ${stroke(w)}/>`;
-    const DIA = [
-      [dot([-10, 0], 6) + dot([10, 0], 6), 'Diaeresis: German, Finnish, Swedish, Estonian'],
-      [`<circle r="10" fill="none" stroke="currentColor" stroke-width="5.5"/>`, 'Ring: Swedish, Danish, Czech'],
-      [ln('M-7 12L8 -13'), 'Acute: Spanish, Irish, Czech, Hungarian'],
-      [ln('M-14 -8L0 8L14 -8'), 'Caron: Czech, Slovak, Slovenian, Croatian, Latvian, Lithuanian'],
-      [ln('M-16 4C-11 -6 -5 -6 0 0S11 6 16 -4'), 'Tilde: Spanish, Portuguese, Estonian'],
-      [ln('M-14 10L-3 -13M3 10L14 -13'), 'Double acute: Hungarian'],
-      [ln('M-2 -16V-3C10 -3 11 12 -6 13'), 'Cedilla: French, Portuguese'],
-      [ln('M6 -15C-8 -9 -9 9 7 13'), 'Ogonek: Polish, Lithuanian'],
-      [ln('M-14 8L0 -8L14 8'), 'Circumflex: French, Portuguese, Romanian'],
-      [ln('M-15 0H15'), 'Macron: Latvian, Lithuanian'],
-      [ln('M-13 -8C-10 12 10 12 13 -8'), 'Breve: Romanian, Bulgarian'],
-      [ln('M7 12L-8 -13'), 'Grave: Italian, French'],
-      [dot([0, 0], 8), 'Dot above: Polish, Lithuanian, Maltese'],
-      [ln('M-11 14L11 -14'), 'Stroke: Polish, Croatian, Danish'],
-    ];
+    const DIA = ACCENTS.map((a) => [accent(a), a[1]]);
     const g = (m, s, op) => `<g transform="scale(${f(s)})" opacity="${f(op)}">${m}</g>`;
     def(langTile({ name: 'Diacritics', feel: 'mechanical',
       note: 'Not the letters but the marks that make each language its own: umlaut, ring, caron, ogonek… drawn, not typed.',
@@ -953,6 +959,76 @@
       svg: line(smooth(big), 6, stage(.05, 1.15)), particle: DOT, anchors });
   }
 
+  /* ================================================================ *
+   * Round 7 — every accent at once, and a soft asterisk that turns    *
+   * ================================================================ */
+  // While thinking, the centre turns like a card and shows one thing after another.
+  const flipThrough = (items, per = 430) => (now) => {
+    const t = now / per, i = Math.floor(t), fr = t - i;
+    const s = Math.sin(Math.PI / 2 * Math.min(1, fr / .2, (1 - fr) / .2));
+    return `<g transform="scale(${f(Math.max(.02, s))} 1)">${items[mod(i, items.length)]}</g>`;
+  };
+  const ACCENT_CARDS = ACCENTS.map((a) => `<g transform="scale(1.15)">${accent(a)}</g>`);
+  const LETTER_CARDS = LANGS.map(([c]) => glyph(c, { size: c.length > 1 ? 30 : 40, weight: 600, y: 1 }));
+  // Accents stacked on one centre (all fourteen, or a chosen few); each one draws in a moment after the last.
+  const stack = (S, k, pick = ACCENTS.map((_, j) => j)) =>
+    `<g transform="scale(${S})">${pick.map((j, o) => accent(ACCENTS[j], k, stage(o * .5 / pick.length, 2.2))).join('')}</g>`;
+  // A soft asterisk: teardrop arms, thin at the centre and round at the tip.
+  const softAster = (n, len, w0, w1, rot = 0, bend = 0) =>
+    [...Array(n).keys()].map((i) => fill(taper([0, 0], pt(rot + i * 360 / n, len), w0, w1, bend))).join('');
+  const turning = (items) => ({ thinkGlyph: flipThrough(items), thinkOp: 1 });
+
+  // 62 — All accents
+  def({ name: 'All accents', group: 'accents', family: 'star', feel: 'human', ...turning(ACCENT_CARDS),
+    note: 'What you asked: all fourteen accents from 50 on one centre, in a hairline so each stays visible. It becomes a scribble, every language talking at once. While it thinks, the stack comes apart and turns through them one by one.',
+    svg: ringDots() + stack(1.6, .3), particle: DOT, anchors: ringAnchors() });
+
+  // 63 — Accent rosette
+  def({ name: 'Accent rosette', group: 'accents', family: 'star', feel: 'mechanical', ...turning(ACCENT_CARDS),
+    note: 'Only the six accents that are mirror-symmetric (ring, acute, grave, macron, caron, circumflex), stacked. The overlap turns into an emblem: a compass rose of European writing.',
+    svg: ringDots() + stack(1.6, .36, [1, 9, 2, 11, 3, 8]), particle: DOT, anchors: ringAnchors() });
+
+  // 64 — Accent asterisk
+  def({ name: 'Accent asterisk', group: 'accents', family: 'star', feel: 'mechanical', ...turning(ACCENT_CARDS),
+    note: 'What the stack becomes when you distil it: acute, grave and macron laid on top of each other make an asterisk. Each arm points at a star of the ring.',
+    svg: ringDots() + [90, 30, 150].map((a, k) => line(seg(pt(a, 23), pt(a + 180, 23)), 7, stage(k * .2, 2))).join(''),
+    particle: DOT, anchors: ringAnchors() });
+
+  // 65 — Soft asterisk
+  def({ name: 'Soft asterisk', group: 'accents', family: 'star', feel: 'human', ...turning(ACCENT_CARDS),
+    note: 'A soft, five-armed asterisk is the base. While it thinks it turns like a card through the accents of Europe, then settles back into the asterisk.',
+    svg: ringDots() + softAster(5, 25, 2.6, 12), particle: DOT, anchors: ringAnchors() });
+
+  // 66 — Twelve into six
+  {
+    const A6 = [0, 60, 120, 180, 240, 300];
+    def({ name: 'Twelve into six', group: 'accents', family: 'star', feel: 'human', goo: true, ...turning(ACCENT_CARDS),
+      note: 'A six-armed soft asterisk with no ring at rest. The twelve stars are two per arm: when thinking ends they pair up and melt into teardrops.',
+      svg: softAster(6, 30, 2.6, 14), particle: DOT,
+      anchors: A6.flatMap((a) => [[...pt(a, 13), .85], [...pt(a, 30), 1.55]]) });
+  }
+
+  // 67 — Soft asterisk, letters
+  def({ name: 'Soft asterisk, letters', group: 'accents', family: 'star', feel: 'human', ...turning(LETTER_CARDS),
+    note: 'The soft asterisk with gently curved arms, as if already turning. While it thinks it flips through a letter from each of the 24 languages.',
+    svg: ringDots() + softAster(5, 25, 3, 11, 0, 4), particle: DOT, anchors: ringAnchors() });
+
+  /* ---------- the sheet's sections, newest first ---------- */
+  const SECTIONS = [
+    ['accents', 'Round 7 · All accents at once, and a soft asterisk', 'What 50 looks like with all fourteen accents stacked into one mark, and what that stack distils into: an asterisk. Then a soft asterisk as the base, which turns like a card through the accents or the 24 languages while it thinks.'],
+    ['oe', 'Round 6 · oe', 'Your o and e for Open Euro, joined the way the European letter œ joins them: traced from your drawing, smoothed into one line, built geometrically, set in type, and once without the ring at rest.'],
+    ['hand', 'Round 5 · Your drawings', 'Your running star and knowledge tree, traced, then varied: a single line weight, a version that moves, the tree inside the ring of twelve, and a bolder tree for small sizes.'],
+    ['letters', 'Round 4 · Twelve dots, changing character', 'The ring of twelve dots is the logo. The character inside changes between the 24 official EU languages: with every answer, and slowly at rest. While thinking it flicks through them all.'],
+    ['tree', 'Round 3 · Upright node tree', 'A node structure that stands up like a tree: root at the bottom, growth drawn upwards. The lines never touch the nodes.'],
+    ['ring', 'Round 2 · Ring of twelve, star inside', 'The circle of twelve with a star drawn in lines inside it. The dots never touch the lines.'],
+    ['asterisk', 'Round 2 · Five-armed asterisk', 'An asterisk with five arms instead of a star: four ways to handle the arms and the centre.'],
+    ['wavy', 'Round 2 · Wavy five-line star', 'Five lines that never sit still. They wave gently at rest and get more agitated as the model starts thinking.'],
+    ['europe', 'Round 2 · Other European hints', 'Banknote gateways and bridges, the meaning of the name Europa, three alphabets, the euro’s epsilon, the motto, and the upright stars of the flag.'],
+    ['star', 'Round 1 · Star', ''],
+    ['node', 'Round 1 · Nodes', ''],
+  ];
+  const INTRO = 'Newest first: round 7 (62–67, accents and a soft asterisk), round 6 (57–61, oe), round 5 (51–56, your drawings), round 4 (45–50), round 3 (41–44), round 2 (21–40), then round 1 (1–20).';
+
   LOGOS.forEach((L, i) => {
     L.group = L.group || L.family;
     if (L.frame) L.svg = L.frame(0, 1, {});
@@ -1116,7 +1192,7 @@
       if (lg.thinkGlyph && wave > 0) {
         this.tc.style.display = '';
         this.tc.innerHTML = lg.thinkGlyph(now);
-        this.tc.style.opacity = (.55 * wave).toFixed(3);
+        this.tc.style.opacity = ((lg.thinkOp ?? .55) * wave).toFixed(3);
       } else this.tc.style.display = 'none';
 
       // Hand-made marks merge like liquid on the way in and out.
@@ -1131,7 +1207,8 @@
   (function loop(now) { marks.forEach((m) => m.draw(now)); requestAnimationFrame(loop); })(performance.now());
 
   global.OE = {
-    LOGOS, Mark,
+    LOGOS, Mark, SECTIONS, INTRO,
+    DEFAULT: 65,   // the mark the chat opens with
     get current() { return current; },
     setCurrent(i) { current = mod(i, LOGOS.length); },
     svg: (i) => `<svg viewBox="-50 -50 100 100" style="overflow:visible;display:block;width:100%;height:100%">${LOGOS[i].svg}</svg>`,
