@@ -779,6 +779,129 @@
       thinkGlyph: (now) => g(DIA[Math.floor(now / 110) % DIA.length][0], 1, 1) }));
   }
 
+  /* ================================================================ *
+   * Round 5 — the user's own drawings: running star, knowledge tree   *
+   * ================================================================ */
+  // Catmull-Rom samples through control points.
+  function catmull(pts, steps = 8) {
+    const out = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      for (let k = 0; k < steps; k++) {
+        const t = k / steps, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1].map((d) => .5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3)));
+      }
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  }
+  // A marker stroke along a curved spine, with a width per control point and round ends.
+  function brush(pts, ws) {
+    const S = catmull(pts, 8), n = S.length, L = [], R = [];
+    const W = S.map((_, j) => { const sg = Math.min(pts.length - 2, Math.floor(j / 8)); return lerp(ws[sg], ws[sg + 1], Math.min(1, (j - sg * 8) / 8)) / 2; });
+    const tan = (j) => norm(sub(S[Math.min(n - 1, j + 1)], S[Math.max(0, j - 1)]));
+    for (let j = 0; j < n; j++) { const t = tan(j), nn = [-t[1], t[0]]; L.push(add(S[j], mul(nn, W[j]))); R.push(sub(S[j], mul(nn, W[j]))); }
+    const cap = (j, dir) => {
+      const t = tan(j), nn = [-t[1], t[0]], o = [];
+      for (let k = 1; k < 8; k++) { const ph = k / 8 * Math.PI; o.push(add(S[j], add(mul(nn, Math.cos(ph) * W[j] * dir), mul(t, Math.sin(ph) * W[j] * dir)))); }
+      return o;
+    };
+    return 'M' + [...L, ...cap(n - 1, 1), ...R.reverse(), ...cap(0, -1)].map(P).join('L') + 'Z';
+  }
+
+  // The running star, traced from the drawing (pixel coordinates of the photo).
+  const RS_S = .0721, RS = (x, y) => [(x - 805) * RS_S, (y - 755) * RS_S];
+  const RS_ARMS = [
+    [[[600, 640], [640, 560], [690, 480], [715, 400], [695, 305]], [150, 120, 90, 70, 58]],
+    [[[560, 730], [450, 700], [330, 660], [218, 638]], [150, 125, 95, 66]],
+    [[[650, 770], [800, 790], [950, 785], [1100, 735], [1250, 650], [1395, 585]], [150, 140, 115, 90, 70, 55]],
+    [[[560, 820], [470, 900], [410, 985], [370, 1085], [342, 1188]], [140, 110, 90, 72, 60]],
+    [[[640, 860], [705, 935], [790, 1030], [880, 1110], [932, 1200]], [120, 100, 82, 70, 56]],
+  ].map(([pts, ws]) => [pts.map(([x, y]) => RS(x, y)), ws.map((w, j) => w * RS_S * (j === ws.length - 1 ? 1.15 : 1.3))]);
+  const RS_BODY = RS(610, 745);
+  // sway(k, t) → sideways offset of arm k at fraction t along it.
+  function runningStar(k = 1, sway = null) {
+    let svg = '';
+    RS_ARMS.forEach(([pts, ws], a) => {
+      const dir = norm(sub(pts[pts.length - 1], pts[0])), nn = [-dir[1], dir[0]];
+      const p = pts.map((q, j) => {
+        const o = sway ? sway(a, j / (pts.length - 1)) : 0;
+        return mul(add(q, mul(nn, o)), k);
+      });
+      svg += `<path d="${brush(p, ws.map((w) => w * k))}" fill="currentColor"/>`;
+    });
+    return svg + `<circle cx="${f(RS_BODY[0] * k)}" cy="${f(RS_BODY[1] * k)}" r="${f(110 * RS_S * k)}" fill="currentColor"/>`;
+  }
+  const RS_TIPS = RS_ARMS.map(([pts]) => mix(pts[pts.length - 2], pts[pts.length - 1], .7));
+  const RS_MINI = runningStar(.2);
+
+  // 51 — Running star
+  def({ name: 'Running star', group: 'hand', family: 'star', feel: 'human', goo: true,
+    note: 'Your drawing, traced: a star mid-stride. Five arms of uneven length, one flung out behind like a scarf.',
+    svg: `<g class="oe-f">${runningStar()}</g>`, particle: RS_MINI, anchors: RS_TIPS });
+
+  // 52 — Running star, line
+  def({ name: 'Running star, line', group: 'hand', family: 'star', feel: 'human',
+    note: 'The same gesture in one line weight, like the knowledge tree: calmer, and clearer at small sizes.',
+    svg: RS_ARMS.map(([pts]) => line(smooth([RS_BODY, ...pts.slice(1)]), 5.5, stage(0, 1.6))).join(''),
+    particle: RS_MINI, anchors: RS_TIPS });
+
+  // 53 — Running star, alive (animated)
+  def({ name: 'Running star, alive', group: 'hand', family: 'star', feel: 'human', goo: true,
+    note: 'The running star never quite stands still. Its arms sway gently, and swing harder as it starts to think.',
+    frame: (now, E) => `<g class="oe-f">${runningStar(1, (a, t) => 3 * E * Math.pow(t, 1.6) * Math.sin(now / (700 * (1 + a * .15)) + a * 1.3 - t * 1.2))}</g>`,
+    particle: RS_MINI, anchors: RS_TIPS });
+
+  // The knowledge tree, traced from the drawing.
+  const KT_S = .0672, KT = (x, y) => [(x - 740) * KT_S, (y - 948) * KT_S];
+  const KT_DOTS = [[800, 430], [412, 540], [280, 632], [115, 915], [135, 1175], [975, 553], [1255, 595], [1340, 770], [1365, 1035]].map(([x, y]) => KT(x, y));
+  const KT_ROOT = KT(780, 1465);
+  const KT_LINES = [   // [points from the inner end outwards, stage delay, is a small shoot]
+    [[[715, 1360], [735, 1220], [700, 1110], [610, 1055], [470, 1045], [390, 1020], [330, 975], [230, 955]], 0],
+    [[[835, 1325], [845, 1180], [900, 1060], [990, 960], [1050, 900], [1090, 840], [1160, 785], [1245, 780]], 0],
+    [[[445, 1110], [380, 1150], [265, 1170]], .35],
+    [[[615, 965], [560, 890], [460, 840], [390, 790], [345, 720]], .3],
+    [[[460, 725], [435, 665]], .6, true],
+    [[[735, 990], [755, 880], [720, 790], [690, 690], [720, 600], [770, 535]], .3],
+    [[[885, 760], [905, 690]], .6, true],
+    [[[1015, 830], [1040, 760], [1090, 700], [1150, 665]], .35],
+    [[[1125, 940], [1200, 955], [1280, 995]], .4],
+  ].map(([pts, d0, shoot]) => [pts.map(([x, y]) => KT(x, y)), d0, !!shoot]);
+  function knowledgeTree(w, r, shoots = true) {
+    return KT_LINES.filter((l) => shoots || !l[2]).map(([pts, d0]) => line(smooth(pts), w, stage(d0, 2.2))).join('') +
+      [...KT_DOTS, KT_ROOT].map((p) => dot(p, r)).join('');
+  }
+  const ktAnchors = (r) => [...KT_DOTS, KT_ROOT].map((p) => [...p, r / 4.4]);
+
+  // 54 — Knowledge tree
+  def({ name: 'Knowledge tree', group: 'hand', family: 'node', feel: 'human',
+    note: 'Your drawing, traced: two stems rise from one seed and branch out towards the dots. Nothing touches; every branch reaches.',
+    svg: knowledgeTree(3.4, 3.2), particle: DOT, anchors: ktAnchors(3.2) });
+
+  // 55 — Knowledge tree in the ring of twelve
+  {
+    const dots = [...Array(12).keys()].map((i) => pt(i * 30, 41));
+    const T = [
+      [[[-3, 33], [-2, 20], [-8, 10], [-20, 7], [-31, 2]], 0],
+      [[[4, 32], [5, 18], [12, 6], [20, -2], [27, -8], [31, -14]], 0],
+      [[[-1, 8], [1, -4], [-3, -14], [-2, -24], [1, -33]], .3],
+      [[[-6, 4], [-12, -4], [-20, -9], [-27, -16]], .3],
+      [[[18, 4], [25, 7], [31, 12]], .35],
+      [[[-14, 12], [-21, 15], [-28, 17]], .35],
+      [[[-14, -20], [-16, -27]], .6],
+      [[[12, -18], [14, -25]], .6],
+    ];
+    def({ name: 'Knowledge tree in twelve', group: 'hand', family: 'node', feel: 'human',
+      note: 'The tree grows from the bottom dot of the EU ring and reaches for the other eleven: knowledge reaching for the circle.',
+      svg: T.map(([pts, d0]) => line(smooth(pts), 3.6, stage(d0, 2.2))).join('') + dots.map((p) => dot(p, 4)).join(''),
+      particle: DOT, anchors: dots.map((p) => [...p, 4 / 4.4]) });
+  }
+
+  // 56 — Knowledge tree, bold
+  def({ name: 'Knowledge tree, bold', group: 'hand', family: 'node', feel: 'human',
+    note: 'The traced tree with heavier lines and dots, and without the two small shoots, so it holds up at small sizes.',
+    svg: knowledgeTree(5, 4.4, false), particle: DOT, anchors: ktAnchors(4.4) });
+
   LOGOS.forEach((L, i) => {
     L.group = L.group || L.family;
     if (L.frame) L.svg = L.frame(0, 1, {});
