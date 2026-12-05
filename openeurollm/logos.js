@@ -597,6 +597,71 @@
       svg: pts.map((p) => caret(p, 'class="oe-f"')).join(''), particle: caret(), anchors: pts });
   }
 
+  /* ================================================================ *
+   * Round 3 — upright node trees (lines always stop short of nodes)   *
+   * ================================================================ */
+  const GAP = 2.4;
+  // Straight or bent edge between two nodes, trimmed so it never touches them. Drawn from a to b.
+  function edge(a, b, w, st = '', bend = 0) {
+    const [A, ra] = [a.slice(0, 2), a[2]], [B, rb] = [b.slice(0, 2), b[2]];
+    const n = norm([-(B[1] - A[1]), B[0] - A[0]]);
+    const C = add(mix(A, B, .5), mul(n, bend));
+    const A2 = add(A, mul(norm(sub(C, A)), ra + GAP + w / 2)), B2 = add(B, mul(norm(sub(C, B)), rb + GAP + w / 2));
+    return line(bend ? `M${P(A2)}Q${P(C)} ${P(B2)}` : seg(A2, B2), w, st);
+  }
+  const nodes = (N) => N.map(([x, y, r]) => dot([x, y], r)).join('');
+  const nodeAnchors = (N) => N.map(([x, y, r]) => [x, y, r / 4.4]);
+
+  // 41 — Node tree
+  {
+    const k = .92, nd = (x, y, r) => [x * k, y * k, r];
+    const R0 = nd(0, 46, 4.4), J1 = nd(0, 12, 4.8), J2 = nd(-22, -8, 4.8), J3 = nd(22, -8, 4.8);
+    const L = [nd(-44, -22, 4.4), nd(-30, -42, 4.4), nd(0, -46, 5.6), nd(30, -42, 4.4), nd(44, -22, 4.4)];
+    const svg = edge(R0, J1, 4.4, stage(0, 3)) +
+      [J2, J3, L[2]].map((b) => edge(J1, b, 3.4, stage(.25, 3))).join('') +
+      [[J2, L[0]], [J2, L[1]], [J3, L[3]], [J3, L[4]]].map(([a, b]) => edge(a, b, 2.6, stage(.55, 2.4))).join('') +
+      nodes([R0, J1, J2, J3, ...L]);
+    def({ name: 'Node tree', group: 'tree', family: 'node', feel: 'mechanical',
+      note: 'A network that grows upwards: one root, two branches, five leaves. Every line stops short of its node.',
+      svg, particle: DOT, anchors: nodeAnchors([R0, J1, J2, J3, ...L]) });
+  }
+
+  // 42 — Pine
+  {
+    const top = [0, -38, 5.2], r2 = [[-15, -16, 5.2], [15, -16, 5.2]], r3 = [[-30, 6, 5.2], [0, 6, 5.2], [30, 6, 5.2]], root = [0, 40, 4.6];
+    const svg = edge(root, r3[1], 3.6, stage(0, 3)) +
+      [[r3[0], r2[0]], [r3[1], r2[0]], [r3[1], r2[1]], [r3[2], r2[1]]].map(([a, b]) => edge(a, b, 2.6, stage(.3, 2.6))).join('') +
+      r2.map((a) => edge(a, top, 2.6, stage(.6, 2.6))).join('') +
+      nodes([top, ...r2, ...r3, root]);
+    def({ name: 'Pine', group: 'tree', family: 'node', feel: 'mechanical',
+      note: 'The layers of a network stacked into an evergreen: three, two, one, on a single stem.',
+      svg, particle: DOT, anchors: nodeAnchors([top, ...r2, ...r3, root]) });
+  }
+
+  // 43 — Canopy
+  {
+    const root = [0, 44, 4.2], J = [0, 16, 5.5];
+    const crown = [-75, -50, -25, 0, 25, 50, 75].map((a, k) => [...pt(a, 36, [0, -4]), [4.2, 4.8, 5.2, 6.2, 5.2, 4.8, 4.2][k]]);
+    const svg = edge(root, J, 4, stage(0, 3)) +
+      crown.map((c, k) => edge(J, c, 2.4, stage(.3 + Math.abs(k - 3) * .06, 2), (c[0] < 0 ? 1 : -1) * Math.min(9, Math.abs(c[0]) * .25))).join('') +
+      nodes([root, J, ...crown]);
+    def({ name: 'Canopy', group: 'tree', family: 'node', feel: 'human',
+      note: 'A sapling whose crown is a half-circle of nodes, an echo of the EU ring.',
+      svg, particle: DOT, anchors: nodeAnchors([root, J, ...crown]) });
+  }
+
+  // 44 — Decision tree
+  {
+    const root = [0, 40, 5], L1 = [[-22, 6, 5], [22, 6, 5]], L2 = [[-33, -32, 5], [-11, -32, 5], [11, -32, 5], [33, -32, 5]];
+    const elbow = (a, b, yMid, w, st) => line(`M${P([a[0], a[1] - a[2] - GAP - w / 2])}V${f(yMid)}H${f(b[0])}V${f(b[1] + b[2] + GAP + w / 2)}`, w, st);
+    const svg = L1.map((b) => elbow(root, b, 24, 3.2, stage(0, 2))).join('') +
+      [[L1[0], L2[0]], [L1[0], L2[1]], [L1[1], L2[2]], [L1[1], L2[3]]].map(([a, b]) => elbow(a, b, -13, 2.6, stage(.5, 2))).join('') +
+      nodes([root, ...L1, ...L2]);
+    def({ name: 'Decision tree', group: 'tree', family: 'node', feel: 'mechanical',
+      note: 'An upright decision tree with right-angled branches, somewhere between a circuit and a family tree.',
+      svg, particle: DOT, anchors: nodeAnchors([root, ...L1, ...L2]) });
+  }
+
   LOGOS.forEach((L, i) => {
     L.group = L.group || L.family;
     if (L.frame) L.svg = L.frame(0, 1);
