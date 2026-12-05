@@ -977,6 +977,11 @@
       this.order = []; this.assign = [];
       idx.forEach((i, o) => { this.order[i] = o; this.assign[i] = lg.identity ? lg.anchors[i] : lg.sorted[Math.floor(o * n / 12)]; });
     }
+    // Jump straight back to the resting mark, abandoning any animation in progress.
+    reset() {
+      this.phase = 'idle'; this.u = 0; this.theta = 0; this._idle = false;
+      this.waiters.splice(0).forEach((r) => r());
+    }
     destroy() { marks.delete(this); }
 
     draw(now) {
