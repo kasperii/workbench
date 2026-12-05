@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>OpenEuroLLM · marks</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --fg: #111; --muted: #8b8a86; --line: #e7e5e0;
+    --logo: #003399; --eu: #003399; --gold: #ffcc00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141416; --card: #1d1d20; --fg: #ececec; --muted: #85858b; --line: #2c2c30; --logo: #ffcc00; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  header { max-width: 1280px; margin: 0 auto; padding: 48px 28px 8px; display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: end; justify-content: space-between; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
+  header p { margin: 4px 0 0; color: var(--muted); max-width: 640px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, .controls a {
+    font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line);
+    border-radius: 999px; padding: 6px 14px; cursor: pointer; text-decoration: none;
+  }
+  button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+  h2 { max-width: 1280px; margin: 28px auto 0; padding: 0 28px; font-size: 12px; font-weight: 600;
+    letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .grid { max-width: 1280px; margin: 0 auto; padding: 12px 28px 8px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+
+  .card { --bg: var(--card); background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .num { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .name { font-weight: 500; flex: 1; }
+  .tag { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .stage { height: 170px; display: grid; place-items: center; cursor: pointer; border-radius: 12px; }
+  .stage:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); }
+  .big { width: 132px; height: 132px; color: var(--logo); }
+  .note { color: var(--muted); font-size: 12.5px; min-height: 3em; margin: 0; }
+  .sizes { display: flex; align-items: center; gap: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .sizes .s { color: var(--logo); }
+  .chip { --bg: var(--eu); background: var(--eu); color: var(--gold); border-radius: 10px; display: grid; place-items: center; }
+  .chip.ink { --bg: #fff; background: #fff; color: #111; border: 1px solid var(--line); }
+  .sizes a { margin-left: auto; color: var(--muted); font-size: 12px; text-decoration: none; }
+  .sizes a:hover { color: var(--fg); }
+
+  footer { max-width: 1280px; margin: 0 auto; padding: 24px 28px 56px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>OpenEuroLLM · twenty marks</h1>
+    <p>1–10 hint at the star, 11–20 lean towards language-model networks. Click a mark to watch it think: it opens into the EU ring of twelve, then the ring resolves back into the mark. Hand-made marks move like liquid; mechanical ones assemble and draw themselves in.</p>
+  </div>
+  <div class="controls">
+    <button id="all">Think: all</button>
+    <a href="./">Chat mockup →</a>
+  </div>
+</header>
+
+<h2>Star · 1–10</h2>
+<div class="grid" id="g-star"></div>
+<h2>Nodes · 11–20</h2>
+<div class="grid" id="g-node"></div>
+<footer>Small sizes: 16, 24 and 40 px, then the mark gold on EU blue and black on white.</footer>
+
+<script src="logos.js"></script>
+<script>
+const marks = [];
+function play(m) {
+  clearTimeout(m._t);
+  m.think();
+  m._t = setTimeout(() => m.settle(), 2300);
+}
+OE.LOGOS.forEach((L, i) => {
+  const card = document.createElement('article');
+  card.className = 'card';
+  card.innerHTML = `
+    <div class="top"><span class="num">${String(L.n).padStart(2, '0')}</span><span class="name">${L.name}</span>
+      <span class="tag">${L.family === 'star' ? 'Star' : 'Node'} · ${L.feel === 'human' ? 'Human' : 'Mechanical'}</span></div>
+    <div class="stage" title="Click to think"><div class="big"></div></div>
+    <p class="note">${L.note}</p>
+    <div class="sizes">
+      <div class="s" style="width:16px;height:16px">${OE.svg(i)}</div>
+      <div class="s" style="width:24px;height:24px">${OE.svg(i)}</div>
+      <div class="s" style="width:40px;height:40px">${OE.svg(i)}</div>
+      <div class="chip" style="width:44px;height:44px"><div style="width:28px;height:28px">${OE.svg(i)}</div></div>
+      <div class="chip ink" style="width:44px;height:44px"><div style="width:28px;height:28px">${OE.svg(i)}</div></div>
+      <a href="./?logo=${L.n}">In chat →</a>
+    </div>`;
+  document.getElementById(L.family === 'star' ? 'g-star' : 'g-node').appendChild(card);
+  const m = new OE.Mark(card.querySelector('.big'), i);
+  marks.push(m);
+  card.querySelector('.stage').addEventListener('click', () => play(m));
+});
+document.getElementById('all').addEventListener('click', () => marks.forEach((m, i) => setTimeout(() => play(m), i * 60)));
+</script>
+</body>
+</html>
