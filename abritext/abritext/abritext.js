@@ -14,6 +14,8 @@
 // abritext.css is loaded automatically from next to this file unless the
 // page already links it. For the no-JS-needed tag version, see abri-text.js.
 
+import { caustic } from './caustic.js';
+
 const CSS_URL = new URL('./abritext.css', import.meta.url).href;
 let stylesReady;
 
@@ -38,6 +40,7 @@ const DEFAULTS = {
   aberration: 14,        // peak fringe offset, px
   pinchThreshold: 60,    // accumulated ctrl+wheel delta per step
   wrap: true,            // click/Enter past the last layer returns to the first
+  caustic: true,         // WebGL light through the glyphs; false keeps the CSS bloom
   labels: { ai: 'AI summary', human: 'Original' },
 };
 
@@ -53,6 +56,7 @@ export function abritext(root, options = {}) {
   const sr = Object.assign(document.createElement('span'), { className: 'abritext-sr' });
   let index = 0;
   let busy = false;
+  let light = null;   // the caustic, once styles are in
 
   root.append(sr);
   root.tabIndex = 0;
@@ -108,6 +112,11 @@ export function abritext(root, options = {}) {
     layer.classList.remove('abritext-split');
   }
 
+  // Resting strength of the light through a layer, 0..1 (--abritext-light-rest).
+  const restLight = (layer) => {
+    const v = parseFloat(getComputedStyle(layer).getPropertyValue('--abritext-light-rest'));
+    return Number.isFinite(v) ? v : 0;
+  };
   const restOf = (layer) => parseFloat(getComputedStyle(layer).getPropertyValue('--ab')) || 0;
   const done = (anims) => Promise.all(anims.map((a) => a.finished.catch(() => {})));
 
@@ -199,6 +208,12 @@ export function abritext(root, options = {}) {
       await document.fonts.ready;
     }
     const layer = layers[index];
+    if (opts.caustic && !light) {
+      try {
+        light = caustic(root, { reduced, level: () => restLight(layers[index]) });
+      } catch (err) { console.warn('abritext: caustic off', err); }
+    }
+    light?.hold();
     announce();
     if (reduced.matches) {
       root.classList.add('abritext--entered');
@@ -211,12 +226,14 @@ export function abritext(root, options = {}) {
       unsplit(layer);
       clearGlow(layer);
     }
+    light?.release();
     busy = false;
   }
 
   async function go(to) {
     if (busy || to === index || to < 0 || to >= layers.length) return false;
     busy = true;
+    light?.hold();
     const from = layers[index];
     const next = layers[to];
     const startH = root.offsetHeight;
@@ -256,6 +273,7 @@ export function abritext(root, options = {}) {
       clearGlow(next);
     }
 
+    light?.release();
     busy = false;
     return true;
   }
@@ -357,6 +375,8 @@ export function abritext(root, options = {}) {
   function destroy() {
     listeners.forEach(([t, fn, o]) => root.removeEventListener(t, fn, o));
     root.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    light?.destroy();
+    light = null;
     layers.forEach((l) => { unsplit(l); l.hidden = false; });
     sr.remove();
     root.classList.remove('abritext--ready');

@@ -9,7 +9,7 @@
 //   </abri-text>
 //
 // Attributes map to options (kebab-case): aberration, slat-duration,
-// close-duration, overlap, stagger, no-wrap. The element exposes next(),
+// close-duration, overlap, stagger, no-wrap, no-caustic. The element exposes next(),
 // prev(), go(i) and index, and fires abritext:change like the function API.
 // Light DOM on purpose: your page's fonts and colours reach the text.
 
@@ -27,6 +27,7 @@ class AbriText extends HTMLElement {
       if (v != null && v !== '') opts[key] = Number(v);
     }
     if (this.hasAttribute('no-wrap')) opts.wrap = false;
+    if (this.hasAttribute('no-caustic')) opts.caustic = false;
     this._abritext = abritext(this, opts);
   }
   disconnectedCallback() {
