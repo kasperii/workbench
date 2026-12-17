@@ -16,14 +16,11 @@
       header p { margin: 0; color: var(--muted); }
       header a { color: inherit; }
       ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
-      li { display: grid; grid-template-columns: 44px 1fr; gap: 0 14px; padding: 18px 0; border-bottom: 1px solid var(--rule); }
-      .no { font: 13px/1.9 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
-      .meta { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); margin-bottom: 2px; }
+      li { padding: 18px 0; border-bottom: 1px solid var(--rule); }
       h2 { font-size: 18px; margin: 0 0 4px; }
       h2 a { color: inherit; text-decoration: none; }
       h2 a:hover { text-decoration: underline; }
       li p { margin: 0; }
-      .status { display: inline-block; border: 1px solid var(--ink); border-radius: 3px; padding: 0 5px; margin-left: 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink); }
       footer { margin-top: 32px; color: var(--muted); font-size: 14px; }
       footer a { color: inherit; }
     </style>
@@ -36,30 +33,24 @@
       </header>
 
       <!--
-        One <li> per project, newest first. To add one: copy an entry, bump the number,
+        One <li> per project, oldest first. To add one: copy an entry to the end
         and put the project in its own folder next to this file (see README.md).
       -->
       <ol>
         <li>
-          <span class="no">01</span>
           <div>
-            <div class="meta">2026-11 · <span class="status">in progress</span></div>
             <h2><a href="emojimap/">🗺️ Emojimap</a></h2>
             <p>The world as a grid of emojis, made from live OpenStreetMap data. Explore any city and see its weather, seasons, animals to catch, local food and flags.</p>
           </div>
         </li>
         <li>
-          <span class="no">02</span>
           <div>
-            <div class="meta">2026-11 · <span class="status">in progress</span></div>
             <h2><a href="abritext/">🪟 abritext</a></h2>
             <p>Layered text that marks AI writing with a chromatic-aberration glow and unfolds, like blinds, to the original underneath.</p>
           </div>
         </li>
         <li>
-          <span class="no">03</span>
           <div>
-            <div class="meta">2026-12 · <span class="status">in progress</span></div>
             <h2><a href="ascii-sky/">🔭 ASCII Sky</a></h2>
             <p>Point your phone at the sky to see the stars in that direction, drawn as text. Real positions for your place and time, with constellations, planets and the Moon, and it works offline.</p>
           </div>
