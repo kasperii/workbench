@@ -58,9 +58,37 @@
       transition: opacity 300ms;
     }
     .caption .dots i.on { opacity: 1; }
+
+    /* Light presets: 1 • 2 • 3 … */
+    .lights {
+      position: fixed;
+      top: 1.4rem; left: 0; right: 0;
+      display: flex;
+      justify-content: center;
+      align-items: baseline;
+      gap: 0.55em;
+      font: 0.7rem/1 'Martian Mono', ui-monospace, monospace;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      z-index: 1;
+    }
+    .lights button {
+      all: unset;
+      cursor: pointer;
+      padding: 0.35em 0.2em;
+      color: inherit;
+      transition: color 200ms;
+    }
+    .lights button:hover { color: var(--ink); }
+    .lights button[aria-pressed='true'] { color: var(--ink); text-decoration: underline; text-underline-offset: 0.4em; }
+    .lights button:focus-visible { outline: 1px dashed currentColor; outline-offset: 2px; }
+    .lights .sep { opacity: 0.5; }
+    .lights .name { margin-left: 0.9em; text-transform: uppercase; min-width: 7em; }
   </style>
 </head>
 <body>
+  <nav class="lights" aria-label="Light">
+  </nav>
   <main>
     <abri-text id="story">
       <p data-layer="ai">A resident recalls the 1999 storm that cut power to their building for a week, and how neighbours shared a generator and got to know each other.</p>
@@ -76,10 +104,37 @@
 
   <script type="module">
     import './abritext/abri-text.js';
+    import { LIGHTS } from './abritext/abritext.js';
 
     const el = document.getElementById('story');
     const caption = document.querySelector('.caption');
     const dots = caption.querySelectorAll('.dots i');
+
+    // Light presets as 1 • 2 • 3 …, remembered in the URL hash (#3).
+    const nav = document.querySelector('.lights');
+    const names = Object.keys(LIGHTS);
+    const label = Object.assign(document.createElement('span'), { className: 'name' });
+    const buttons = names.map((name, i) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: i + 1 });
+      b.title = LIGHTS[name].label;
+      b.addEventListener('click', () => pick(i));
+      if (i) nav.append(Object.assign(document.createElement('span'), { className: 'sep', textContent: '•', ariaHidden: 'true' }));
+      nav.append(b);
+      return b;
+    });
+    nav.append(label);
+    function pick(i) {
+      el.setAttribute('light', names[i]);
+      buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+      label.textContent = LIGHTS[names[i]].label;
+      history.replaceState(null, '', `#${i + 1}`);
+    }
+    const fromHash = parseInt(location.hash.slice(1), 10) - 1;
+    pick(names[fromHash] ? fromHash : 0);
+    addEventListener('keydown', (e) => {
+      const i = parseInt(e.key, 10) - 1;
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && names[i]) pick(i);
+    });
 
     el.addEventListener('abritext:change', ({ detail }) => {
       caption.classList.add('on');

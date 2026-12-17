@@ -34,9 +34,9 @@
   /* Light through the glyphs (WebGL caustic). The six colours above are its
      spectrum; each fans out along its own angle. */
   --abritext-light: 0.75;          /* overall strength, 0..1+ */
-  --abritext-light-angle: 122;     /* degrees, 0 = rightward, 90 = down */
-  --abritext-light-length: 9;      /* trail length, em */
-  --abritext-light-spread: 0.3;    /* spectral fan, radians */
+  /* The light="…" preset sets the geometry; these override it if set:
+     --abritext-light-angle (degrees, 0 = rightward, 90 = down),
+     --abritext-light-length (trail, em), --abritext-light-spread (radians). */
   --abritext-light-soft: 0.9;      /* how quickly the trail blurs */
   --abritext-light-grain: 0.35;
   --abritext-light-chroma: 1.3;    /* saturation of the spectrum, 1 = as mixed */

@@ -9,7 +9,8 @@
 //   </abri-text>
 //
 // Attributes map to options (kebab-case): aberration, slat-duration,
-// close-duration, overlap, stagger, no-wrap, no-caustic. The element exposes next(),
+// close-duration, overlap, stagger, no-wrap, no-caustic, light
+// (rake, center, overhead, torch or facets; it can change live). The element exposes next(),
 // prev(), go(i) and index, and fires abritext:change like the function API.
 // Light DOM on purpose: your page's fonts and colours reach the text.
 
@@ -19,6 +20,10 @@ const NUMERIC = ['aberration', 'slatDuration', 'closeDuration', 'overlap', 'stag
 const kebab = (s) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
 class AbriText extends HTMLElement {
+  static observedAttributes = ['light'];
+  attributeChangedCallback(name, _, value) {
+    if (name === 'light') this._abritext?.setLight(value);
+  }
   connectedCallback() {
     if (this._abritext) return;
     const opts = {};
@@ -28,6 +33,7 @@ class AbriText extends HTMLElement {
     }
     if (this.hasAttribute('no-wrap')) opts.wrap = false;
     if (this.hasAttribute('no-caustic')) opts.caustic = false;
+    if (this.hasAttribute('light')) opts.light = this.getAttribute('light');
     this._abritext = abritext(this, opts);
   }
   disconnectedCallback() {

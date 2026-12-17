@@ -14,7 +14,9 @@
 // abritext.css is loaded automatically from next to this file unless the
 // page already links it. For the no-JS-needed tag version, see abri-text.js.
 
-import { caustic } from './caustic.js';
+import { caustic, VARIANTS } from './caustic.js';
+
+export { VARIANTS as LIGHTS };
 
 const CSS_URL = new URL('./abritext.css', import.meta.url).href;
 let stylesReady;
@@ -41,6 +43,7 @@ const DEFAULTS = {
   pinchThreshold: 60,    // accumulated ctrl+wheel delta per step
   wrap: true,            // click/Enter past the last layer returns to the first
   caustic: true,         // WebGL light through the glyphs; false keeps the CSS bloom
+  light: 'rake',         // light preset: rake, center, overhead, torch, facets
   labels: { ai: 'AI summary', human: 'Original' },
 };
 
@@ -210,7 +213,7 @@ export function abritext(root, options = {}) {
     const layer = layers[index];
     if (opts.caustic && !light) {
       try {
-        light = caustic(root, { reduced, level: () => restLight(layers[index]) });
+        light = caustic(root, { reduced, variant: opts.light, level: () => restLight(layers[index]) });
       } catch (err) { console.warn('abritext: caustic off', err); }
     }
     light?.hold();
@@ -384,5 +387,10 @@ export function abritext(root, options = {}) {
   }
 
   enter();
-  return { next: () => next(), prev, go, destroy, get index() { return index; } };
+  function setLight(name) {
+    opts.light = name;
+    if (light) light.variant = name;
+  }
+
+  return { next: () => next(), prev, go, destroy, setLight, get index() { return index; } };
 }

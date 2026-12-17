@@ -49,6 +49,7 @@ Optionally, add `abri-text:not(:defined) { opacity: 0 }` to your page CSS so the
   - `overlap` (0–1)
   - `stagger`
   - `no-wrap` / `wrap: false`
+  - `light` picks a light preset, and can change live: `rake` (a raking beam from the upper right), `center` (light from the middle of the text), `overhead`, `torch` (follows the pointer) or `facets` (three beams). The presets are exported as `LIGHTS`
   - `no-caustic` / `caustic: false` turns the WebGL light off and keeps the CSS bloom
 - **CSS variables** on `abri-text` or `.abritext`:
   - `--abritext-ai-font` and `--abritext-human-font` set the faces
