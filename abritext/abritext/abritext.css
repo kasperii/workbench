@@ -31,6 +31,15 @@
   --abritext-violet: rgb(140 50 255 / 0.9);
   --abritext-haze: 0.45;           /* strength of the spectral bloom behind moving text, 0..1 */
   --abritext-rest: 0.3px;          /* resting aberration on AI layers */
+  /* Light through the glyphs (WebGL caustic). The six colours above are its
+     spectrum; each fans out along its own angle. */
+  --abritext-light: 0.75;          /* overall strength, 0..1+ */
+  --abritext-light-angle: 122;     /* degrees, 0 = rightward, 90 = down */
+  --abritext-light-length: 9;      /* trail length, em */
+  --abritext-light-spread: 0.3;    /* spectral fan, radians */
+  --abritext-light-soft: 0.9;      /* how quickly the trail blurs */
+  --abritext-light-grain: 0.35;
+  --abritext-light-chroma: 1.3;    /* saturation of the spectrum, 1 = as mixed */
 
   position: relative;
   display: grid;                   /* layers stack in one cell: the deeper text */
@@ -50,6 +59,7 @@
   --ab: 0px;
 }
 .abritext [data-layer='ai'] {
+  --abritext-light-rest: 0.45;     /* AI text keeps a faint rainbow at rest */
   font-family: var(--abritext-ai-font);
   font-stretch: 87.5%;
   font-weight: 350;
@@ -99,6 +109,19 @@
     radial-gradient(30% 50% at 68% 72%, color-mix(in srgb, var(--abritext-teal) 50%, transparent), transparent),
     radial-gradient(34% 55% at 88% 40%, color-mix(in srgb, var(--abritext-violet) 45%, transparent), transparent),
     radial-gradient(28% 45% at 80% 85%, color-mix(in srgb, var(--abritext-blue) 40%, transparent), transparent);
+}
+
+/* On paper white light disappears, so lean on colour instead. */
+@media (prefers-color-scheme: light) {
+  .abritext { --abritext-light: 1.1; --abritext-light-chroma: 2.4; }
+}
+
+/* With the caustic running, it replaces the CSS bloom. */
+.abritext--caustic::before { display: none; }
+.abritext .abritext-caustic {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
 }
 
 .abritext .abritext-leaving {
