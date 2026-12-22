@@ -4,6 +4,8 @@ import { TUB_KW } from './model.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const deg = (t, digits = 1) => (t == null ? '–' : `${(Math.round(t * 10 ** digits) / 10 ** digits).toString().replace('-', '−')}°`);
+/** A temperature now, or plain words when its sensor is silent. */
+export const reading = (t) => (t == null ? '<span class="none">no reading</span>' : deg(t));
 export const money = (p) => (p == null ? '–' : Math.abs(p) >= 10 ? p.toFixed(0) : p.toFixed(2)).replace('-', '−');
 export const watts = (w) => (w == null ? ['–', ''] : w >= 1000 || w <= -1000 ? [(w / 1000).toFixed(1), 'kW'] : [Math.round(w).toString(), 'W']);
 export const clock = (t) => new Date(t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
@@ -52,17 +54,23 @@ export const lightName = (l, fmt = esc) => (l.short ? `<span class="name">${fmt(
 export const lightState = (l) => (l.gone ? 'no contact' : !l.on ? 'off' : l.dims ? `${l.pct}%` : 'on');
 
 /** A floor's name. If its groups hold single lights, a triangle swaps the area to a list of them. */
-export const zoneTitle = (z, name = z.name) => (z.more
+export const zoneTitle = (z, name = esc(z.name)) => (z.more
   ? `<h2 class="zone"><button type="button" data-act="open:${z.id}" aria-expanded="${z.open}" title="${z.open ? 'Show groups' : 'Show single lights'}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2L17 10L5 18Z"/></svg>${name}</button></h2>`
   : `<h2 class="zone">${name}</h2>`);
 /** The list lies over the groups, which keep their space so nothing else on the panel moves. */
-export const zoneArea = (z, groups, one) => `<div class="area${z.open && z.more ? ' open' : ''}">${groups}${z.open && z.more ? `<div class="list" role="group" aria-label="Single lights, ${z.name}">${z.singles.map(one).join('')}</div>` : ''}</div>`;
+export const zoneArea = (z, groups, one) => `<div class="area${z.open && z.more ? ' open' : ''}">${groups}${z.open && z.more ? `<div class="list" role="group" aria-label="Single lights, ${esc(z.name)}">${z.singles.map(one).join('')}</div>` : ''}</div>`;
 
 // Drawn rather than typed, so they sit in the exact middle of their buttons.
 export const minus = '<svg class="pm" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10H17"/></svg>';
 export const plus = '<svg class="pm" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10H17M10 3V17"/></svg>';
 
 export const stepAttrs = (d, by, label) => `type="button" data-act="step:${esc(d.key)}:${by}" aria-label="${esc(label)}"${(by > 0 ? d.value >= d.max : d.value <= d.min) ? ' disabled' : ''}`;
+
+/** What needs attention, if anything: the first thing, and how many more there are. */
+export const noteLine = (h) => (h.notes.length ? `<p class="note" role="status" title="${esc(h.notes.join(', '))}"><span>${esc(h.notes[0])}</span>${h.notes.length > 1 ? `<b>+${h.notes.length - 1}</b>` : ''}</p>` : '');
+
+/** Buttons for something with more settings than on and off, such as Off, Pump and Heating. */
+export const modes = (t, label, face = (m) => esc(m.label)) => `<div class="modes" role="group" aria-label="${esc(label)}">${t.modes.map((m, i) => `<button type="button" data-act="mode:${t.key}:${i}" aria-pressed="${m.on}"${m.heats ? ' class="heats"' : ''}${t.gone ? ' disabled' : ''}>${face(m)}</button>`).join('')}</div>`;
 
 const GEAR = Array.from({ length: 8 }, (_, i) => [[-14, 7.4], [-9, 10.2], [9, 10.2], [14, 7.4]].map(([a, r]) => polar(i * 45 + a, r, 12).join(' ')).join('L')).join('L');
 export const chrome = (name) => `<nav class="chrome" aria-label="Panel">

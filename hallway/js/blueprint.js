@@ -1,5 +1,5 @@
 import { FLOORS } from './plan.js';
-import { angle, chrome, cheapText, clock, grip, tubCost, zoneArea, zoneTitle, warmth, wheel, day, deg, dialAttrs, esc, lightAttrs, lightName, lightState, minus, money, pickTabs, picked, plus, polar, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tubCost, zoneArea, zoneTitle, warmth, wheel, day, deg, dialAttrs, esc, lightAttrs, lightName, lightState, minus, modes, money, noteLine, pickTabs, picked, plus, polar, reading, stepAttrs, ticks, watts, hh } from './ui.js';
 
 // Floor plans with every lamp in its room. A brighter lamp has more rays.
 const RAYS = 12;
@@ -29,7 +29,7 @@ const pc = (n, of) => `${((100 * n) / of).toFixed(2)}%`;
 function floorPlan(z, title = z.name) {
   const { size: [w, h], walls, windows, thin, rooms } = FLOORS[z.id];
   const win = windows.map(([x, y, dx, dy]) => `<rect x="${x - (dy ? 5 : 0)}" y="${y - (dx ? 5 : 0)}" width="${dx || 10}" height="${dy || 10}"/>`).join('');
-  return `<div class="fig ${z.id}" role="group" aria-label="${title}">${zoneTitle(z, z.open && z.more ? z.name : title)}
+  return `<div class="fig ${z.id}" role="group" aria-label="${esc(title)}">${zoneTitle(z, esc(z.open && z.more ? z.name : title))}
     ${zoneArea(z, `<div class="sheet"><svg class="drawing" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="thin" d="${thin}"/><path class="walls" d="${walls}"/><g class="windows">${win}</g></svg>
     ${Object.entries(rooms).filter(([, [, box]]) => box).map(([id, [, [x, y, bw, bh]]]) => `<div class="room" style="left:${pc(x, w)};top:${pc(y, h)};width:${pc(bw, w)};height:${pc(bh, h)}">${z.lights.filter((l) => l.room === id).map(room).join('')}</div>`).join('')}</div>`, single)}</div>`;
 }
@@ -38,9 +38,9 @@ const ring = (d, label, inner) => {
   const [x, y] = polar(angle(d), 76);
   return `<div class="dial" ${dialAttrs(d, label)}><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="76"/><g class="ticks">${ticks(37, 84, 92)}</g><circle class="dot" cx="${x}" cy="${y}" r="6.5"/></svg>${grip(x / 2, y / 2)}<div class="read">${inner}</div></div>`;
 };
-const flip = (t, label) => (t ? `<button type="button" class="switch" role="switch" aria-checked="${t.on}" data-act="set:${t.key}:${t.on ? 'off' : 'on'}"${t.gone ? ' disabled' : ''}><span>${label}</span><i><b>${t.on ? 'on' : 'off'}</b></i></button>` : '');
-const card = (title, { dial: d, now, status }, toggle, extra = '') => `<section class="card"><h2>${title}</h2>${extra ? `<p class="cost">${esc(extra)}</p>` : ''}
-  ${d ? ring(d, `${title} temperature`, `<strong>${deg(now)}</strong><span class="status${d.turning ? ' turning' : ''}">${status}</span>`) : `<div class="read only"><strong>${deg(now)}</strong><span>now</span></div>`}
+const flip = (t, label) => (t?.modes ? modes(t, label) : t ? `<button type="button" class="switch" role="switch" aria-checked="${t.on}" data-act="set:${t.key}:${t.on ? 'off' : 'on'}"${t.gone ? ' disabled' : ''}><span>${label}</span><i><b>${t.on ? 'on' : 'off'}</b></i></button>` : '');
+const card = (title, { dial: d, now, status }, toggle, extra = '') => `<section class="card"><h2>${esc(title)}</h2>${extra ? `<p class="cost">${esc(extra)}</p>` : ''}
+  ${d ? ring(d, `${title} temperature`, `<strong>${reading(now)}</strong><span class="status${d.turning ? ' turning' : ''}">${status}</span>`) : `<div class="read only"><strong>${reading(now)}</strong><span>${status}</span></div>`}
   ${d ? `<div class="steps"><button ${stepAttrs(d, -d.step, `${title} cooler`)}>${minus}</button><button ${stepAttrs(d, d.step, `${title} warmer`)}>${plus}</button></div>` : ''}${toggle}</section>`;
 
 function chart(e, sel) {
@@ -67,22 +67,25 @@ function chart(e, sel) {
 }
 
 export function blueprint(h, sel) {
-  const [main, small] = h.houses;
-  const [ground, up, cottage, spa] = h.zones;
+  const [main, ...rest] = h.houses;
+  const small = rest.filter((x) => x.shown);
+  const zone = (id) => h.zones.find((z) => z.id === id);
+  const spa = zone('spa'), names = Object.fromEntries(rest.map((x) => [x.id, x.name]));
+  const shown = (id) => small.some((x) => x.id === id);
   const e = h.energy, p = picked(e, sel), [w, wu] = watts(e.watts);
-  return `<div class="blueprint">
-  <header><h1>${clock(h.now)}</h1>${h.outdoor == null ? '' : `<p>${deg(h.outdoor)}<span> outside</span></p>`}<p class="date">${day(h.now)}</p>
+  return `<div class="blueprint${small.length > 1 ? ' five' : ''}">
+  <header><h1>${clock(h.now)}</h1>${h.outdoor == null ? '' : `<p>${deg(h.outdoor)}<span> outside</span></p>`}${noteLine(h)}<p class="date">${day(h.now)}</p>
     <button type="button" class="alloff" data-act="alloff"${h.anyLight ? '' : ' disabled'}>All lights off</button>${chrome('Blueprint')}</header>
   <div class="figs">
     <div class="fig tub" role="group" aria-label="Hot tub">${spa.lights.filter((l) => l.room !== 'sauna').map(room).join('')}
       <svg class="basin${h.tub.heat?.on ? ' hot' : ''}" viewBox="0 0 200 70" aria-hidden="true"><g class="steam"><path d="M72 8c-6-6 6-8 0-16M100 8c-6-6 6-8 0-16M128 8c-6-6 6-8 0-16"/></g><path d="M22 14H178L168 69H32Z"/><path d="M25 27q9-5 18 0t18 0 18 0 18 0 18 0 18 0 18 0 18 0 6-1"/><path d="M62 34L65 69M100 34V69M138 34L135 69"/></svg></div>
-    ${floorPlan(ground)}${floorPlan(up)}
-    <div class="side">${floorPlan(cottage)}${floorPlan(spa, 'Sauna')}</div>
+    ${floorPlan(zone('ground'))}${floorPlan(zone('up'))}${shown('small2') ? floorPlan(zone('small2'), names.small2) : ''}
+    <div class="side">${shown('small') ? floorPlan(zone('small'), names.small) : ''}${floorPlan(spa, 'Sauna')}</div>
   </div>
   <div class="cards">
-    ${card('Main house', main, flip(main.boost, 'Extra heating'))}
-    ${card('Small house', small, flip(small.boost, 'Extra heating'))}
-    ${card('Hot tub', h.tub, flip(h.tub.heat, 'Heat up'), tubCost(e, sel))}
+    ${card(main.name, main, flip(main.boost, 'Extra heating'))}
+    ${small.map((x) => card(x.name, x, flip(x.boost, 'Extra heating'))).join('')}
+    ${card(h.tub.name, h.tub, flip(h.tub.heat, 'Heat up'), tubCost(e, sel))}
     <section class="card power"><h2>Electricity</h2>
       <div class="figures"><p><strong>${w}</strong> ${wu}</p><p><strong>${money(sel == null ? e.price ?? p.price : p.price)}</strong> ${esc(e.unit)}${sel == null ? '' : ` at ${hh(sel)}`}</p></div>
       ${chart(e, sel)}

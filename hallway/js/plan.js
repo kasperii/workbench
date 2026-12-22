@@ -61,6 +61,13 @@ export const FLOORS = {
       room: ['Room', [180, 465, 300, 500]],
     },
   },
+  small2: {
+    size: [600, 280],
+    walls: 'M0 0H600V280H210 M120 280H0V0',
+    windows: [[600, 90, 0, 90], [60, 0, 110, 0]],
+    thin: 'M600 20H400V110H600M560 20V110M0 60H60V220H0',
+    rooms: { room: ['Room', [90, 60, 300, 210]] },
+  },
   // The hot tub is drawn on its own, so it has no box here.
   spa: {
     size: [670, 950],
@@ -74,7 +81,7 @@ export const FLOORS = {
 };
 
 /** Where a light with no recognisable room goes. */
-const REST = { ground: 'hall', up: 'hall', small: 'room', spa: 'tub' };
+const REST = { ground: 'hall', up: 'hall', small: 'room', small2: 'room', spa: 'tub' };
 
 const NAMES = {
   kitchen: /kitchen|kök/, dining: /dining|matsal|matbord/, living: /living|vardagsrum|soffa|sofa/, loft: /loft/,

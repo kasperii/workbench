@@ -17,6 +17,12 @@ export class HassPanel {
     while (!this.el.hass?.states) await new Promise((r) => setTimeout(r, 100));
   }
 
+  /** The `config:` part of this panel in configuration.yaml, if there is one. */
+  get config() {
+    const { lights, heaters, roles, alerts, names } = this.el.panel?.config || {};
+    return lights || heaters || roles || alerts || names ? { lights, heaters, roles, alerts, names } : null;
+  }
+
   async entities(ids) {
     const { hass } = this.el;
     if (hass.connected === false) throw new Error('No contact with Home Assistant.');
@@ -35,19 +41,24 @@ export class HassPanel {
 }
 
 const DOMAINS = ['light', 'climate', 'water_heater', 'switch', 'input_boolean', 'weather'];
+const ALERTS = ['moisture', 'smoke', 'carbon_monoxide', 'gas', 'cold', 'heat', 'problem', 'safety', 'battery'];
 const CLASSES = ['temperature', 'power', 'energy'];
 
 function useful(s) {
   const domain = s.entity_id.split('.')[0];
   const a = s.attributes;
+  // Homes have hundreds of numbers and menus; offer only those that could steer heating.
+  if (domain === 'number' || domain === 'input_number') return (a.unit_of_measurement || '').includes('°') || /offset|curve|kurv|förskjut/i.test(`${s.entity_id} ${a.friendly_name}`);
+  if (domain === 'select' || domain === 'input_select') return a.options?.length > 1 && a.options.length < 5 && a.options.some((o) => /heat|värm|auto|manual|boost/i.test(o));
+  if (domain === 'binary_sensor') return ALERTS.includes(a.device_class);
   return DOMAINS.includes(domain) || (domain === 'sensor'
     && (CLASSES.includes(a.device_class) || /\/kwh/i.test(a.unit_of_measurement || '')));
 }
 
 const PLAIN = ['unit_of_measurement', 'device_class', 'brightness', 'is_hue_group', 'temperature',
   'current_temperature', 'min_temp', 'max_temp', 'target_temp_step', 'preset_mode', 'hvac_action', 'hue_type',
-  'color_mode', 'color_temp_kelvin', 'min_color_temp_kelvin', 'max_color_temp_kelvin', 'rgb_color', 'hs_color'];
-const LISTS = ['hvac_modes', 'preset_modes', 'supported_color_modes', 'entity_id'];
+  'color_mode', 'color_temp_kelvin', 'min_color_temp_kelvin', 'max_color_temp_kelvin', 'rgb_color', 'hs_color', 'min', 'max', 'step'];
+const LISTS = ['hvac_modes', 'preset_modes', 'supported_color_modes', 'entity_id', 'options'];
 
 function fromState(s) {
   const a = {};

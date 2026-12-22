@@ -76,3 +76,18 @@
 [data-fits] .rams .area.open { min-height: 9rem; }
 [data-fits] .rams .list { inset: .5rem 0 0; }
 .rams .list .light line { stroke-width: 7; }
+
+.rams .modes { position: absolute; right: 1rem; top: .5rem; display: grid; }
+.rams .modes button { display: flex; align-items: center; gap: .5rem; min-height: 2.5rem; }
+.rams .modes i { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #dededa; transition: background .15s; }
+.rams .modes [aria-pressed=true] i { background: #0c0c0c; }
+.rams .modes [aria-pressed=true].heats i { background: var(--orange); }
+.rams .modes button:disabled { opacity: .35; }
+@media (min-width: 900px) and (orientation: landscape) {
+  .rams.five .units { grid-template-columns: repeat(5, 1fr); }
+  .rams.five .bank { flex: var(--n) 1 2rem; }
+  .rams.five .lights { grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr)); }
+  .rams.five .light { font-size: .8125rem; letter-spacing: -.03em; }
+  .rams.five .light svg { width: 3.25rem; }
+  .rams.five .zone { white-space: nowrap; }
+}

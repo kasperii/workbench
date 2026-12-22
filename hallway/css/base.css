@@ -78,3 +78,10 @@ svg { display: block; overflow: visible; }
 [data-fits] .list { position: absolute; inset: 0; }
 :root:not([data-fits]) .area.open > :not(.list) { display: none; }
 #app .list small { display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; font-size: .75rem; font-weight: 400; letter-spacing: 0; opacity: .75; }
+
+/* Something needs attention. */
+#app .note { display: flex; gap: .5rem; min-width: 0; padding: .375rem .875rem; border-radius: 1.25rem; background: var(--ink); color: var(--bg); font-size: 1rem; line-height: 1.25; }
+.note span { display: block !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note b { font-weight: inherit; }
+@media (max-width: 699px) { #app header { flex-wrap: wrap; } #app header .note { display: flex; order: 9; width: 100%; } }
+#app .none { font-size: 1.375rem; line-height: 1; letter-spacing: -.02em; }
