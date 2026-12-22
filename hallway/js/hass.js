@@ -45,14 +45,14 @@ function useful(s) {
 }
 
 const PLAIN = ['unit_of_measurement', 'device_class', 'brightness', 'is_hue_group', 'temperature',
-  'current_temperature', 'min_temp', 'max_temp', 'target_temp_step', 'preset_mode', 'hvac_action',
+  'current_temperature', 'min_temp', 'max_temp', 'target_temp_step', 'preset_mode', 'hvac_action', 'hue_type',
   'color_mode', 'color_temp_kelvin', 'min_color_temp_kelvin', 'max_color_temp_kelvin', 'rgb_color', 'hs_color'];
-const LISTS = ['hvac_modes', 'preset_modes', 'supported_color_modes'];
+const LISTS = ['hvac_modes', 'preset_modes', 'supported_color_modes', 'entity_id'];
 
 function fromState(s) {
   const a = {};
   for (const k of PLAIN) if (s.attributes[k] != null) a[k] = s.attributes[k];
-  for (const k of LISTS) if (s.attributes[k]) a[k] = s.attributes[k];
+  for (const k of LISTS) if (s.attributes[k]) a[k] = [...s.attributes[k]];
   const raw = [...(s.attributes.raw_today || []), ...(s.attributes.raw_tomorrow || [])];
   if (raw.length > 1) {
     a.prices = [raw[0].start || raw[0].hour, raw[1].start || raw[1].hour, raw.map((p) => p.value ?? p.price)];

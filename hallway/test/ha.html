@@ -12,7 +12,7 @@
   const el = document.createElement('hallway-panel');
   let states = Object.fromEntries([
     st('light.hue_kitchen_1', 'on', { friendly_name: 'Kitchen <b>lamp</b>', brightness: 128, supported_color_modes: ['color_temp', 'xy'], color_mode: 'color_temp', color_temp_kelvin: 2700, min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500 }),
-    st('light.hue_kitchen', 'on', { friendly_name: 'Kitchen', is_hue_group: true, brightness: 128 }),
+    st('light.hue_kitchen', 'on', { friendly_name: 'Kitchen', is_hue_group: true, hue_type: 'room', entity_id: ['light.hue_kitchen_1'], brightness: 128, supported_color_modes: ['color_temp'], color_temp_kelvin: 2700 }),
     st('light.hue_bedroom_1', 'off', { friendly_name: 'Bed', supported_color_modes: ['brightness'] }),
     st('light.spa', 'unavailable', { friendly_name: 'Badtunna' }),
     st('climate.hall', 'heat', { friendly_name: 'Hall', temperature: 21, current_temperature: 20.2, min_temp: 7, max_temp: 35, hvac_action: 'heating' }),
@@ -24,7 +24,7 @@
   ].map((s) => [s.entity_id, s]));
   const push = (connected = true) => { el.hass = {
     states, connected,
-    entities: { 'light.hue_kitchen_1': { area_id: 'k' }, 'light.hue_bedroom_1': { device_id: 'd' } },
+    entities: { 'light.hue_kitchen_1': { area_id: 'k' }, 'light.hue_kitchen': { area_id: 'k' }, 'light.hue_bedroom_1': { device_id: 'd' } },
     devices: { d: { area_id: 'b' } },
     areas: { k: { name: 'Kitchen', floor_id: 'g' }, b: { name: 'Bedroom', floor_id: 'u' } },
     floors: { g: { name: 'Ground' }, u: { name: 'Övervåning' } },

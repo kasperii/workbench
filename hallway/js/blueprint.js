@@ -1,5 +1,5 @@
 import { FLOORS } from './plan.js';
-import { angle, chrome, cheapText, clock, grip, tubCost, warmth, wheel, day, deg, dialAttrs, esc, lightAttrs, lightState, money, pickTabs, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tubCost, zoneArea, zoneTitle, warmth, wheel, day, deg, dialAttrs, esc, lightAttrs, lightName, lightState, money, pickTabs, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
 
 // Floor plans with every lamp in its room. A brighter lamp has more rays.
 const RAYS = 12;
@@ -21,15 +21,17 @@ function string(l) {
   }).join('');
   return `<svg class="string" viewBox="0 0 240 48" aria-hidden="true"><path d="M4 6Q120 50 236 6"/>${bulbs}</svg>`;
 }
-const room = (l) => `<button class="light${l.on ? ' on' : ''}" ${lightAttrs(l)}>${l.room === 'tub' ? string(l) : lamp(l)}<span class="name">${esc(l.name)}</span><span class="state">${lightState(l)}</span></button>`;
+const single = (l) => light(l, lamp);
+const room = (l) => light(l, l.room === 'tub' ? string : lamp);
+const light = (l, icon) => `<button class="light${l.on ? ' on' : ''}" ${lightAttrs(l)}>${icon(l)}${lightName(l)}<span class="state">${lightState(l)}</span></button>`;
 const pc = (n, of) => `${((100 * n) / of).toFixed(2)}%`;
 
 function floorPlan(z, title = z.name) {
   const { size: [w, h], walls, windows, thin, rooms } = FLOORS[z.id];
   const win = windows.map(([x, y, dx, dy]) => `<rect x="${x - (dy ? 5 : 0)}" y="${y - (dx ? 5 : 0)}" width="${dx || 10}" height="${dy || 10}"/>`).join('');
-  return `<div class="fig ${z.id}" role="group" aria-label="${title}"><h2>${title}</h2>
-    <div class="sheet"><svg class="drawing" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="thin" d="${thin}"/><path class="walls" d="${walls}"/><g class="windows">${win}</g></svg>
-    ${Object.entries(rooms).filter(([, [, box]]) => box).map(([id, [, [x, y, bw, bh]]]) => `<div class="room" style="left:${pc(x, w)};top:${pc(y, h)};width:${pc(bw, w)};height:${pc(bh, h)}">${z.lights.filter((l) => l.room === id).map(room).join('')}</div>`).join('')}</div></div>`;
+  return `<div class="fig ${z.id}" role="group" aria-label="${title}">${zoneTitle(z, z.open && z.more ? z.name : title)}
+    ${zoneArea(z, `<div class="sheet"><svg class="drawing" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="thin" d="${thin}"/><path class="walls" d="${walls}"/><g class="windows">${win}</g></svg>
+    ${Object.entries(rooms).filter(([, [, box]]) => box).map(([id, [, [x, y, bw, bh]]]) => `<div class="room" style="left:${pc(x, w)};top:${pc(y, h)};width:${pc(bw, w)};height:${pc(bh, h)}">${z.lights.filter((l) => l.room === id).map(room).join('')}</div>`).join('')}</div>`, single)}</div>`;
 }
 
 const ring = (d, label, inner) => {

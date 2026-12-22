@@ -47,7 +47,16 @@ export const dialAttrs = (d, label) => `role="slider" tabindex="0" aria-label="$
 
 /** Attributes that make a light: tap to switch, drag sideways to dim. */
 export const lightAttrs = (l) => `type="button" data-act="${esc(l.key)}" aria-pressed="${l.on}" aria-label="${esc(l.name)}, ${l.gone ? 'no contact' : l.on ? `${l.pct} percent` : 'off'}"${l.gone ? ' disabled' : ''}${l.dims && !l.gone ? ` data-range="${esc(l.key)}" data-mode="x" data-min="0" data-max="100" data-step="5" data-value="${l.pct}"` : ''}`;
+/** A light's name; in the list of single lights its group follows on a second line. */
+export const lightName = (l, fmt = esc) => (l.short ? `<span class="name">${fmt(l.short)}${l.within ? `<small>${fmt(l.within)}</small>` : ''}</span>` : `<span class="name">${fmt(l.name)}</span>`);
 export const lightState = (l) => (l.gone ? 'no contact' : !l.on ? 'off' : l.dims ? `${l.pct}%` : 'on');
+
+/** A floor's name. If its groups hold single lights, a triangle swaps the area to a list of them. */
+export const zoneTitle = (z, name = z.name) => (z.more
+  ? `<h2 class="zone"><button type="button" data-act="open:${z.id}" aria-expanded="${z.open}" title="${z.open ? 'Show groups' : 'Show single lights'}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2L17 10L5 18Z"/></svg>${name}</button></h2>`
+  : `<h2 class="zone">${name}</h2>`);
+/** The list lies over the groups, which keep their space so nothing else on the panel moves. */
+export const zoneArea = (z, groups, one) => `<div class="area${z.open && z.more ? ' open' : ''}">${groups}${z.open && z.more ? `<div class="list" role="group" aria-label="Single lights, ${z.name}">${z.singles.map(one).join('')}</div>` : ''}</div>`;
 
 export const stepAttrs = (d, by, label) => `type="button" data-act="step:${esc(d.key)}:${by}" aria-label="${esc(label)}"${(by > 0 ? d.value >= d.max : d.value <= d.min) ? ' disabled' : ''}`;
 

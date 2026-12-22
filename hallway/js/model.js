@@ -56,12 +56,27 @@ export const placeOf = (saved, e) => {
   return FLOORS[zone]?.rooms[room] ? saved : place(zone, e);
 };
 
+/** 'Kitchen ceiling 1' in the group Kitchen is just 'Ceiling 1' in a list that names the group anyway. */
+function shortName(name, group) {
+  const rest = group && name.toLowerCase().startsWith(`${group.toLowerCase()} `) ? name.slice(group.length).trim() : '';
+  return rest && !/^\d+$/.test(rest) ? rest[0].toUpperCase() + rest.slice(1) : name;
+}
+
+/** Hue rooms and zones, and light groups made in Home Assistant. */
+export const isGroup = (e) => Boolean(e.a.is_hue_group || (domain(e) === 'light' && e.a.entity_id?.length));
+
 /** First guess at the plan. Everything here can be corrected in Rooms and sensors. */
 export function guess(entities) {
   const plan = { lights: {}, heaters: {}, roles: {} };
   const lights = entities.filter((e) => domain(e) === 'light');
-  const single = lights.some((e) => !e.a.is_hue_group);
-  for (const e of lights) plan.lights[e.id] = single && e.a.is_hue_group ? 'hide' : place(zoneOf(e), e);
+  for (const e of lights.filter((x) => !isGroup(x))) plan.lights[e.id] = place(zoneOf(e), e);
+  // Rooms are shown; Hue zones cut across them, so they are left out when there are rooms.
+  const groups = lights.filter(isGroup);
+  const rooms = groups.some((e) => e.a.hue_type !== 'zone');
+  for (const e of groups) {
+    plan.lights[e.id] = rooms && e.a.hue_type === 'zone' ? 'hide' : place(zoneOf(e), e);
+    if (plan.lights[e.id] !== 'hide') for (const id of e.a.entity_id || []) if (id in plan.lights) plan.lights[id] = plan.lights[e.id];
+  }
   for (const e of entities.filter(isHeater)) {
     const z = zoneOf(e);
     plan.heaters[e.id] = z === 'spa' || z === 'small' ? z : 'main';
@@ -133,27 +148,34 @@ export function hourlyPrices(e) {
 
 /**
  * @param pending what has been asked for but not confirmed yet, so the panel answers at once
+ * @param open    zones showing their single lights instead of groups
  * @param log     hourly {w: [sum, count], p: price} kept by the panel itself
  */
-export function build(entities, plan, pending = new Map(), log = {}, now = Date.now()) {
+export function build(entities, plan, pending = new Map(), log = {}, now = Date.now(), open = new Set()) {
   const by = new Map(entities.map((e) => [e.id, e]));
   const role = (r) => by.get(plan.roles[r]);
   const ask = (key, real) => (pending.has(key) ? pending.get(key).value : real);
   const gone = (e) => !e || ['unavailable', 'unknown'].includes(e.state);
 
-  const zones = ZONES.map(([id, name]) => ({
-    id, name,
-    lights: Object.entries(plan.lights).filter(([lid, z]) => z.split('/')[0] === id && by.has(lid)).map(([lid, z]) => {
+  const covered = new Map(entities.filter((e) => isGroup(e) && (plan.lights[e.id] || 'hide') !== 'hide').flatMap((e) => (e.a.entity_id || []).map((lid) => [lid, e.name])));
+  const zones = ZONES.map(([id, name]) => {
+    const all = Object.entries(plan.lights).filter(([lid, z]) => z.split('/')[0] === id && by.has(lid)).map(([lid, z]) => {
       const e = by.get(lid);
       const modes = e.a.supported_color_modes;
       const real = e.state !== 'on' ? 0 : e.a.brightness == null ? 100 : Math.max(1, Math.round(e.a.brightness / 2.55));
       const pct = ask(`light:${lid}`, real);
-      return { id: lid, room: placeOf(z, e).split('/')[1] || '', key: `light:${lid}`, name: e.name, real, pct, on: pct > 0, gone: gone(e), dims: !modes || modes.some((m) => m !== 'onoff'),
+      return { id: lid, group: isGroup(e), room: placeOf(z, e).split('/')[1] || '', key: `light:${lid}`, name: e.name, real, pct, on: pct > 0, gone: gone(e), dims: !modes || modes.some((m) => m !== 'onoff'),
         realTint: tintOf(e), tint: ask(`tint:${lid}`, tintOf(e)),
         warm: Boolean(modes?.includes('color_temp')), colour: Boolean(modes?.some((m) => COLOUR.includes(m))),
         kelvin: [e.a.min_color_temp_kelvin || 2000, e.a.max_color_temp_kelvin || 6500] };
-    }),
-  }));
+    });
+    // `lights` are the groups, plus any light that is in none. `singles` are the lamps themselves.
+    const singles = all.filter((l) => !l.group).map((l) => {
+      const within = covered.get(l.id) || '';
+      return { ...l, within, short: shortName(l.name, within) };
+    }).sort((a, b) => `${a.within || a.name} ${a.short}`.localeCompare(`${b.within || b.name} ${b.short}`, 'sv', { numeric: true }));
+    return { id, name, lights: [...all.filter((l) => l.group), ...all.filter((l) => !l.group && !covered.has(l.id))], singles, more: singles.some((l) => covered.has(l.id)), open: open.has(id) };
+  });
 
   const toggle = (r) => {
     const e = role(r);

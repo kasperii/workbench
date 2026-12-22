@@ -1,4 +1,4 @@
-import { angle, chrome, cheapText, clock, grip, tintCss, tubCost, warmth, wheel, deg, dialAttrs, esc, lightAttrs, lightState, money, pickTabs, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tintCss, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, lightName, lightState, money, pickTabs, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
 
 // A faceplate: black knobs, hairlines, small lowercase labels. Light knobs glow in the colour of the light. Orange only ever means "heating".
 const low = (s) => esc(s.toLowerCase());
@@ -20,7 +20,7 @@ const unitOf = (title, { dial: d, now, status }, toggle, extra = '') => `<sectio
   ${d ? knob(d, `${title} temperature`) : ''}${toggle}${pads(d, title)}</section>`;
 const light = (l) => {
   const a = -135 + 2.7 * l.pct;
-  return `<button class="light${l.on ? ' on' : ''}" ${lightAttrs(l)}><svg viewBox="0 0 100 100" aria-hidden="true"${l.on ? ` style="--tint:${tintCss(l.tint)}"` : ''}><circle cx="50" cy="50" r="46"/><line x1="50" y1="12" x2="50" y2="26" transform="rotate(${a.toFixed(1)} 50 50)"/></svg><span class="name">${low(l.name)}</span><span class="state">${lightState(l)}</span></button>`;
+  return `<button class="light${l.on ? ' on' : ''}" ${lightAttrs(l)}><svg viewBox="0 0 100 100" aria-hidden="true"${l.on ? ` style="--tint:${tintCss(l.tint)}"` : ''}><circle cx="50" cy="50" r="46"/><line x1="50" y1="12" x2="50" y2="26" transform="rotate(${a.toFixed(1)} 50 50)"/></svg>${lightName(l, low)}<span class="state">${lightState(l)}</span></button>`;
 };
 
 const ROWS = 9;
@@ -31,7 +31,7 @@ export function rams(h, sel) {
   return `<div class="rams">
   <header><h1>${clock(h.now)}</h1>${h.outdoor == null ? '' : `<p>${deg(h.outdoor)}<span> outside</span></p>`}
     <button type="button" class="alloff" data-act="alloff"${h.anyLight ? '' : ' disabled'}><i></i><span>all lights off</span></button>${chrome('Rams')}</header>
-  <div class="banks">${h.zones.map((z) => `<section class="bank" style="--n:${Math.max(2, z.lights.length)}"><h2>${low(z.name)}</h2><div class="lights">${z.lights.map(light).join('') || '<p>no lights here yet</p>'}</div></section>`).join('')}</div>
+  <div class="banks">${h.zones.map((z) => `<section class="bank" style="--n:${Math.max(2, z.lights.length)}">${zoneTitle(z, low(z.name))}${zoneArea(z, `<div class="lights">${z.lights.map(light).join('') || '<p>no lights here yet</p>'}</div>`, light)}</section>`).join('')}</div>
   <div class="units">
     ${unitOf('main house', main, button(main.boost, 'extra heating'))}
     ${unitOf('small house', small, button(small.boost, 'extra heating'))}

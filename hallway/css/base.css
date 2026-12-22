@@ -63,3 +63,18 @@ svg { display: block; overflow: visible; }
 #sheet .sticky { position: sticky; bottom: -2rem; margin-bottom: -2rem; padding: 1em 0 2rem; background: var(--sheet); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (max-width: 385px) { #app header p { display: none; } }
+
+/* Single lights: a compact list on top of the groups' space. */
+.zone { z-index: 1; }
+.zone button { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; margin: -.75rem -.5rem -.75rem -.5rem; padding: 0 .5rem; }
+.zone svg { width: .75rem; fill: currentColor; stroke: none; transition: rotate .15s ease-out; }
+.zone [aria-expanded=true] svg { rotate: 90deg; }
+.area { position: relative; }
+#app .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); align-content: start; gap: 0 1rem; overflow-y: auto; }
+#app .list .light { display: grid; grid-template-columns: 1.625rem minmax(0, 1fr) auto; align-items: center; justify-items: start; gap: .5rem; width: 100%; min-width: 0; height: 2.625rem; font-size: .9375rem; line-height: 1.1; text-align: left; border-radius: 0; border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+#app .list .light > :first-child { width: 1.625rem; height: 1.625rem; margin: 0; }
+#app .list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+[data-fits] .area.open > :not(.list) { visibility: hidden; }
+[data-fits] .list { position: absolute; inset: 0; }
+:root:not([data-fits]) .area.open > :not(.list) { display: none; }
+#app .list small { display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; font-size: .75rem; font-weight: 400; letter-spacing: 0; opacity: .75; }
