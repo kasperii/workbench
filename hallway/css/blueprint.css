@@ -12,27 +12,31 @@
 .blueprint .chrome { gap: .5rem; }
 
 /* The drawing: floor plans, with the small house, sauna and tub beside them. */
-.blueprint .figs { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
-.blueprint .fig { position: relative; min-width: 0; }
-.blueprint .fig.up, .blueprint .fig.ground, .blueprint .fig.tub { grid-column: 1 / -1; }
-.blueprint .fig.ground { aspect-ratio: 950 / 500; margin-top: 1.75rem; }
-.blueprint .fig.up { aspect-ratio: 950 / 767; }
+.blueprint .figs { display: grid; gap: 1.5rem; }
+.blueprint .fig { position: relative; min-width: 0; display: flex; flex-direction: column; gap: .375rem; }
 .blueprint .fig > h2 { font-weight: 600; font-size: .9375rem; }
-.blueprint .ground > h2 { position: absolute; bottom: calc(100% + .375rem); }
+.blueprint .sheet { position: relative; flex: 1; min-height: 0; }
+.blueprint .ground .sheet { aspect-ratio: 950 / 500; }
+.blueprint .up .sheet { aspect-ratio: 950 / 767; }
 .blueprint .up > h2 { position: absolute; top: calc(34.8% - 1.625rem); }
+.blueprint .side { display: grid; grid-template-columns: 1.35fr 1fr; gap: 1.5rem; }
+.blueprint .side .sheet { flex: none; }
+.blueprint .small .sheet { aspect-ratio: 930 / 970; }
+.blueprint .spa .sheet { aspect-ratio: 670 / 950; }
 .blueprint .drawing { position: absolute; inset: 0; width: 100%; height: 100%; }
 .blueprint .walls { stroke-width: 2.5; }
 .blueprint .thin { opacity: .5; }
 .blueprint .windows rect { fill: var(--bg); }
-.blueprint .room, .blueprint .hut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-evenly; }
+.blueprint .room { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-evenly; }
 .blueprint .room { position: absolute; }
-.blueprint .hut { border: 2.5px solid; min-height: 6rem; margin-top: .375rem; }
 .blueprint .light { display: flex; flex-direction: column; align-items: center; min-width: 2.75rem; min-height: 2.75rem; border-radius: .5rem; font-size: .8125rem; line-height: 1.15; white-space: nowrap; }
 .blueprint .lamp { width: 2.5rem; height: 2.5rem; }
+.blueprint .side .light { font-size: .75rem; line-height: 1.1; }
+.blueprint .side .lamp { width: 2rem; height: 2rem; }
 .blueprint .light .name { font-weight: 600; }
 .blueprint .on .bulb { fill: currentColor; }
 .blueprint .light:disabled svg { stroke-dasharray: 3 3; }
-.blueprint .tub { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border-bottom: 2.5px solid; }
+.blueprint .tub { align-items: center; justify-content: flex-end; gap: 0; border-bottom: 2.5px solid; }
 .blueprint .string { width: 15rem; max-width: 100%; }
 .blueprint .basin { width: 8rem; margin-top: .625rem; }
 .blueprint .tub .light { display: grid; grid-template-columns: auto auto; justify-content: center; column-gap: .5rem; }
@@ -80,12 +84,16 @@
 @media (min-width: 900px) and (orientation: landscape) {
   .blueprint { height: 100dvh; min-height: 0; grid-template-rows: auto 1fr auto; }
   .blueprint { gap: 1rem; padding-block: 1.25rem; }
-  .blueprint .figs { min-height: 0; grid-template: 34.8% 1fr / .8fr .6fr 1.1fr 2.7fr; gap: 0 1.25rem; }
-  .blueprint .fig.ground { grid-area: 2 / 1 / 3 / 4; margin: 0; aspect-ratio: auto; }
-  .blueprint .fig.up { grid-area: 1 / 4 / 3 / 5; margin-left: 1rem; aspect-ratio: auto; }
-  .blueprint .fig.tub { grid-column: auto; }
-  .blueprint .small, .blueprint .sauna, .blueprint .tub { margin-bottom: 2rem; display: flex; flex-direction: column; }
-  .blueprint .hut { flex: 1; min-height: 0; }
+  .blueprint .figs { min-height: 0; grid-template: calc(34.8% - 1.625rem) 1fr / 2.6fr 2.6fr 1.15fr; gap: 0 2rem; }
+  .blueprint .figs .sheet { flex: 1; aspect-ratio: auto; }
+  .blueprint .ground { grid-area: 2 / 1; }
+  .blueprint .up { grid-area: 1 / 2 / 3 / 3; }
+  .blueprint .side { grid-area: 1 / 3 / 3 / 4; display: flex; flex-direction: column; gap: .75rem; min-height: 0; }
+  .blueprint .side .fig { flex: 1; min-height: 0; }
+  .blueprint .spa .sheet { width: 78%; }
+  .blueprint .tub { margin-bottom: .75rem; }
+  .blueprint .tub .string { width: 13rem; margin-bottom: .125rem; }
+  .blueprint .basin { width: 6rem; margin-top: .25rem; }
   .blueprint .cards { grid-template-columns: repeat(3, 1fr) 1.45fr; height: 17.5rem; }
   .blueprint .power { grid-column: auto; }
 }
@@ -94,7 +102,7 @@
   .blueprint header { flex-wrap: wrap; gap: .75rem 1.25rem; }
   .blueprint .alloff { margin-left: 0; }
   .blueprint .light { font-size: .6875rem; } .blueprint .lamp { width: 2rem; height: 2rem; }
-  .blueprint .fig.ground { aspect-ratio: 950 / 700; } .blueprint .fig.up { aspect-ratio: 950 / 1073; }
+  .blueprint .ground .sheet { aspect-ratio: 950 / 700; } .blueprint .up .sheet { aspect-ratio: 950 / 1073; }
 }
 
 [data-style=blueprint] .picker svg { fill: none; stroke: currentColor; stroke-width: 1; }

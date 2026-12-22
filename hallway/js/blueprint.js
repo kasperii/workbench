@@ -24,12 +24,12 @@ function string(l) {
 const room = (l) => `<button class="light${l.on ? ' on' : ''}" ${lightAttrs(l)}>${l.room === 'tub' ? string(l) : lamp(l)}<span class="name">${esc(l.name)}</span><span class="state">${lightState(l)}</span></button>`;
 const pc = (n, of) => `${((100 * n) / of).toFixed(2)}%`;
 
-function floorPlan(z) {
+function floorPlan(z, title = z.name) {
   const { size: [w, h], walls, windows, thin, rooms } = FLOORS[z.id];
   const win = windows.map(([x, y, dx, dy]) => `<rect x="${x - (dy ? 5 : 0)}" y="${y - (dx ? 5 : 0)}" width="${dx || 10}" height="${dy || 10}"/>`).join('');
-  return `<div class="fig ${z.id}" role="group" aria-label="${z.name}"><h2>${z.name}</h2>
-    <svg class="drawing" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="thin" d="${thin}"/><path class="walls" d="${walls}"/><g class="windows">${win}</g></svg>
-    ${Object.entries(rooms).map(([id, [, [x, y, bw, bh]]]) => `<div class="room" style="left:${pc(x, w)};top:${pc(y, h)};width:${pc(bw, w)};height:${pc(bh, h)}">${z.lights.filter((l) => l.room === id).map(room).join('')}</div>`).join('')}</div>`;
+  return `<div class="fig ${z.id}" role="group" aria-label="${title}"><h2>${title}</h2>
+    <div class="sheet"><svg class="drawing" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="thin" d="${thin}"/><path class="walls" d="${walls}"/><g class="windows">${win}</g></svg>
+    ${Object.entries(rooms).filter(([, [, box]]) => box).map(([id, [, [x, y, bw, bh]]]) => `<div class="room" style="left:${pc(x, w)};top:${pc(y, h)};width:${pc(bw, w)};height:${pc(bh, h)}">${z.lights.filter((l) => l.room === id).map(room).join('')}</div>`).join('')}</div></div>`;
 }
 
 const ring = (d, label, inner) => {
@@ -72,11 +72,10 @@ export function blueprint(h, sel) {
   <header><h1>${clock(h.now)}</h1><p>${day(h.now)}${h.outdoor == null ? '' : `<br>${deg(h.outdoor)} outside`}</p>
     <button type="button" class="alloff" data-act="alloff"${h.anyLight ? '' : ' disabled'}>All lights off</button>${chrome('Blueprint')}</header>
   <div class="figs">
-    <div class="fig small" role="group" aria-label="${cottage.name}"><h2>${cottage.name}</h2><div class="hut">${cottage.lights.map(room).join('')}</div></div>
-    <div class="fig sauna" role="group" aria-label="Sauna"><h2>Sauna</h2><div class="hut">${spa.lights.filter((l) => l.room === 'sauna').map(room).join('')}</div></div>
     <div class="fig tub" role="group" aria-label="Hot tub">${spa.lights.filter((l) => l.room !== 'sauna').map(room).join('')}
       <svg class="basin${h.tub.heat?.on ? ' hot' : ''}" viewBox="0 0 200 70" aria-hidden="true"><g class="steam"><path d="M72 8c-6-6 6-8 0-16M100 8c-6-6 6-8 0-16M128 8c-6-6 6-8 0-16"/></g><path d="M22 14H178L168 69H32Z"/><path d="M25 27q9-5 18 0t18 0 18 0 18 0 18 0 18 0 18 0 18 0 6-1"/><path d="M62 34L65 69M100 34V69M138 34L135 69"/></svg></div>
     ${floorPlan(ground)}${floorPlan(up)}
+    <div class="side">${floorPlan(cottage)}${floorPlan(spa, 'Sauna')}</div>
   </div>
   <div class="cards">
     ${card('Main house', main, flip(main.boost, 'Extra heating'))}
