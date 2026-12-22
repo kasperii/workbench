@@ -49,7 +49,7 @@ export class Demo {
       light('sauna', 'Sauna', 'Sauna', 'Spa', 0),
       climate('main', 'Main house', 'Ground floor', 20.5, 21, 10, 28),
       climate('cottage', 'Small house', 'Small house', 15.5, 16, 8, 28),
-      climate('tub', 'Hot tub', 'Spa', 24, 38, 15, 40, false),
+      climate('tub', 'Hot tub', 'Spa', 34, 38, 15, 40),
       { id: 'switch.main_boost', name: 'Main house extra heating', area: '', floor: 'Ground floor', state: 'off', a: {} },
       { id: 'switch.cottage_boost', name: 'Small house extra heating', area: '', floor: 'Small house', state: 'off', a: {} },
       sensor('outdoor_temperature', 'Outdoor temperature', -2, '°C', 'temperature'),
@@ -60,6 +60,11 @@ export class Demo {
   }
 
   async entities(ids) {
+    // The tub warms and cools a hundred times faster than a real one, to show what that looks like.
+    const tub = this.list.find((e) => e.id === 'climate.tub').a;
+    const goal = tub.hvac_action === 'off' ? 24 : tub.temperature;
+    if (ids) tub.current_temperature += Math.sign(goal - tub.current_temperature) * 0.5;
+    if (tub.hvac_action !== 'off') tub.hvac_action = tub.current_temperature < goal ? 'heating' : 'idle';
     return structuredClone(ids ? this.list.filter((e) => ids.includes(e.id)) : this.list);
   }
 
