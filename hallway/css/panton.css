@@ -89,3 +89,9 @@
 [data-style=panton] .picker .tabs [aria-pressed=true] { background: #000; color: #fff; }
 [data-style=panton] .picker .knob { fill: #000; }
 [data-style=panton] .picker .done { border-radius: 1.375rem; background: #000; color: #fff; }
+@media (max-width: 385px) {
+  .panton { grid-template-columns: minmax(0, 1fr); }
+  .panton .huge { font-size: 4.25rem; }
+  .panton .onoff button { width: 4.25rem; }
+  .panton .brown .onoff button { width: 5.75rem; }
+}

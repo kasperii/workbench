@@ -62,3 +62,4 @@ svg { display: block; overflow: visible; }
 #sheet .row .primary { background: var(--ink); color: var(--sheet); }
 #sheet .sticky { position: sticky; bottom: -2rem; margin-bottom: -2rem; padding: 1em 0 2rem; background: var(--sheet); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 385px) { #app header p { display: none; } }
