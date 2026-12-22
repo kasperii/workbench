@@ -95,3 +95,8 @@
   .panton .onoff button { width: 4.25rem; }
   .panton .brown .onoff button { width: 5.75rem; }
 }
+
+.panton .area { margin-top: auto; padding-top: .75rem; }
+.panton .area .lights { margin: 0; padding: 0; }
+[data-fits] .panton .area.open { flex: 1; margin-top: 0; }
+[data-fits] .panton .list { inset: .75rem 0 0; }

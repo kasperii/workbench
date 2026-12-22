@@ -1,6 +1,6 @@
 import { HassPanel, host } from './hass.js';
 import { Demo } from './demo.js';
-import { HOUSES, PLACES, ROLES, build, fits, placeOf, sameTint, guess, hourOf, shift, switchCommand, wanted } from './model.js';
+import { HOUSES, PLACES, ROLES, build, fits, placeOf, sameTint, guess, hourOf, isGroup, shift, switchCommand, wanted } from './model.js';
 import { clock, esc, gestures, patch } from './ui.js';
 import { panton, pantonPick } from './panton.js';
 import { blueprint, blueprintPick } from './blueprint.js';
@@ -23,6 +23,7 @@ let style = STYLES[asked] ? asked : store.get('style', 'panton');
 if (!STYLES[style]) style = 'panton';
 let picking = ''; // the light whose colour is being chosen
 let pickMode = 'white';
+const open = new Set(); // zones showing their single lights
 let transport = null, plan = null, entities = [], home = null;
 let log = store.get('log', {});
 let sel = null, selTimer = 0, seen = 0, polling = false, revision = 0;
@@ -37,7 +38,7 @@ function draw() {
   if (!plan) return;
   const now = Date.now();
   for (const [k, p] of pending) if (p.until < now) pending.delete(k);
-  home = build(entities, plan, pending, demo ? demoLog() : log, now);
+  home = build(entities, plan, pending, demo ? demoLog() : log, now, open);
   patch(app, STYLES[style](home, sel));
   if (picking) {
     const l = allLights().find((x) => x.key === picking);
@@ -82,10 +83,10 @@ async function poll() {
 function settle() {
   const real = build(entities, plan);
   const known = new Map();
-  real.zones.forEach((z) => z.lights.forEach((l) => { known.set(l.key, l.real); if (l.real) lastPct.set(l.key, l.real); }));
+  real.zones.forEach((z) => [...z.lights, ...z.singles].forEach((l) => { known.set(l.key, l.real); if (l.real) lastPct.set(l.key, l.real); }));
   [...real.houses.map((h) => h.dial), real.tub.dial].forEach((d) => d && known.set(d.key, d.real));
   [...real.houses.map((h) => h.boost), real.tub.heat].forEach((t) => t && known.set(t.key, t.real));
-  for (const l of real.zones.flatMap((z) => z.lights)) {
+  for (const l of real.zones.flatMap((z) => [...z.lights, ...z.singles])) {
     const k = `tint:${l.id}`;
     if (!timers.has(k) && sameTint(l.realTint, pending.get(k)?.value)) pending.delete(k);
   }
@@ -138,7 +139,7 @@ function ask(key, value, send, delay = 0) {
 const lightCommand = (id, pct, dims) => () => [pct > 0
   ? { action: 'light.turn_on', id, data: dims ? { brightness_pct: pct } : {} }
   : { action: 'light.turn_off', id, data: {} }];
-const allLights = () => home.zones.flatMap((z) => z.lights);
+const allLights = () => home.zones.flatMap((z) => [...z.lights, ...z.singles]);
 const dialFor = (key) => [...home.houses.map((h) => h.dial), home.tub.dial].find((d) => d?.key === key);
 
 function range(key, value, done) {
@@ -166,7 +167,7 @@ function act(name) {
     const pct = l.on ? 0 : lastPct.get(name) || 100;
     ask(name, pct, lightCommand(l.id, pct, l.dims && lastPct.has(name)));
   } else if (what === 'alloff') {
-    for (const l of allLights()) if (l.on && !l.gone) { lastPct.set(l.key, l.pct); ask(l.key, 0, lightCommand(l.id, 0)); }
+    for (const l of home.zones.flatMap((z) => z.lights)) if (l.on && !l.gone) { lastPct.set(l.key, l.pct); ask(l.key, 0, lightCommand(l.id, 0)); }
   } else if (what === 'set') {
     const t = [...home.houses.map((h) => h.boost), home.tub.heat].find((x) => x?.key === a);
     const on = b === 'on';
@@ -176,6 +177,9 @@ function act(name) {
     const key = c === undefined ? a : `${a}:${b}`;
     const d = dialFor(key);
     range(key, Math.min(d.max, Math.max(d.min, d.value + Number(c ?? b))), true);
+  } else if (what === 'open') {
+    if (!open.delete(a)) open.add(a);
+    draw();
   } else if (what === 'hour') {
     clearTimeout(selTimer);
     sel = sel === +a ? null : +a;
@@ -230,12 +234,12 @@ function show(html) {
 }
 
 async function begin() {
-  plan = store.get('plan');
+  plan = store.get('plan2');
   if (!plan) {
     const all = await transport.entities();
     plan = guess(all);
     entities = all;
-    store.set('plan', plan);
+    store.set('plan2', plan);
     draw();
     await setup(all);
   }
@@ -254,10 +258,12 @@ async function setup(all) {
   const about = (e) => esc([e.name, e.area].filter((x, i, l) => x && l.indexOf(x) === i).join(', '));
   const now = (kind, e) => (kind === 'lights' ? placeOf(plan.lights[e.id], e) : plan.heaters[e.id]) ?? 'hide';
   const rows = (kind, list, places) => list.map((e) => `<label class="pick"><span>${about(e)}<small>${esc(e.id)}</small></span><select name="${kind}|${esc(e.id)}">${places.map(([v, n]) => option(v, n, now(kind, e))).join('')}${option('hide', 'Not shown', now(kind, e))}</select></label>`).join('');
-  const lights = all.filter((e) => e.id.startsWith('light.'));
+  const every = all.filter((e) => e.id.startsWith('light.'));
+  const groups = every.filter(isGroup), lights = every.filter((e) => !isGroup(e));
   const heaters = all.filter((e) => /^(climate|water_heater)\./.test(e.id));
   show(`<form id="plan"><h1>Settings</h1>
-    <h2>Lights</h2>${rows('lights', lights, PLACES) || '<p>Home Assistant has no lights that this user can see.</p>'}
+    ${groups.length ? `<h2>Light groups</h2>${rows('lights', groups, PLACES)}` : ''}
+    <h2>Single lights</h2>${rows('lights', lights, PLACES) || '<p>Home Assistant has no lights that this user can see.</p>'}
     <h2>Heating</h2><p>One dial moves every thermostat in a house by the same amount.</p>${rows('heaters', heaters, HOUSES) || '<p>No thermostats found.</p>'}
     <h2>Switches and sensors</h2>${ROLES.map(([r, label]) => `<label class="pick"><span>${label}</span><select name="roles|${r}">${option('', 'Not shown', plan.roles[r] || '')}${all.filter(fits[r]).map((e) => option(e.id, `${e.name} (${e.id})`, plan.roles[r])).join('')}</select></label>`).join('')}
     ${demo ? '<p class="hint">This is a demo home. Nothing real is being controlled.</p>' : ''}
@@ -274,7 +280,7 @@ sheet.addEventListener('submit', async (e) => {
       next[name.slice(0, i)][name.slice(i + 1)] = value;
     }
     plan = next;
-    if (!demo) store.set('plan', plan);
+    if (!demo) store.set('plan2', plan);
     sheet.close();
     revision++;
     await poll();

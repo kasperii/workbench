@@ -72,3 +72,7 @@
 [data-style=rams] .picker .tabs [aria-pressed=true] { background: #0c0c0c; color: #fff; }
 [data-style=rams] .picker .ends { width: 100%; display: flex; justify-content: space-between; min-height: 1.45em; }
 [data-style=rams] .picker .done { border: 1px solid var(--line); }
+
+[data-fits] .rams .area.open { min-height: 9rem; }
+[data-fits] .rams .list { inset: .5rem 0 0; }
+.rams .list .light line { stroke-width: 7; }

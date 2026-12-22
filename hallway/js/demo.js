@@ -1,8 +1,17 @@
 // A made-up home with the same interface as the real transports.
-const light = (id, name, area, floor, pct) => ({
-  id: `light.${id}`, name, area, floor, state: pct ? 'on' : 'off',
-  a: { supported_color_modes: id === 'living' ? ['color_temp', 'xy'] : ['color_temp'], color_mode: 'color_temp', color_temp_kelvin: { kitchen: 4600, bath_up: 6000, hall: 3200, bed3: 2100 }[id] || 2700, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500, ...(pct ? { brightness: Math.round(pct * 2.55) } : {}) },
+const attrs = (id, pct, kelvin, colour) => ({
+  supported_color_modes: colour ? ['color_temp', 'xy'] : ['color_temp'], color_mode: 'color_temp',
+  color_temp_kelvin: kelvin, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500,
+  ...(pct ? { brightness: Math.round(pct * 2.55) } : {}),
 });
+const light = (id, name, area, floor, pct, kelvin = 2700, colour = false) => ({ id: `light.${id}`, name, area, floor, state: pct ? 'on' : 'off', a: attrs(id, pct, kelvin, colour) });
+/** A Hue room and its lamps. */
+const group = (id, name, area, floor, pct, lamps, kelvin, colour) => {
+  const all = lamps.map((n, i) => light(`${id}_${i + 1}`, `${name} ${n}`, area, floor, pct, kelvin, colour));
+  const g = light(id, name, area, floor, pct, kelvin, colour);
+  Object.assign(g.a, { is_hue_group: true, hue_type: 'room', entity_id: all.map((l) => l.id) });
+  return [g, ...all];
+};
 const climate = (id, name, floor, now, target, min, max, on = true) => ({
   id: `climate.${id}`, name, area: '', floor, state: on ? 'heat' : 'off',
   a: { current_temperature: now, temperature: target, min_temp: min, max_temp: max, target_temp_step: 0.5, hvac_modes: ['off', 'heat'], hvac_action: on ? (now < target ? 'heating' : 'idle') : 'off' },
@@ -22,19 +31,19 @@ export class Demo {
     const hour = new Date().getHours();
     this.use = USE;
     this.list = [
-      light('hall', 'Hall', 'Hall', 'Ground floor', 80),
-      light('bath_down', 'Bathroom', 'Bathroom', 'Ground floor', 0),
-      light('bed2', 'Bedroom 2', 'Bedroom 2', 'Ground floor', 0),
-      light('bed3', 'Bedroom 3', 'Bedroom 3', 'Ground floor', 30),
-      light('bed4', 'Bedroom 4', 'Bedroom 4', 'Ground floor', 0),
-      light('hall_up', 'Upper hall', 'Hall', 'Upper floor', 40),
-      light('kitchen', 'Kitchen', 'Kitchen', 'Upper floor', 100),
-      light('dining', 'Dining', 'Dining', 'Upper floor', 45),
-      light('living', 'Living room', 'Living room', 'Upper floor', 60),
-      light('bath_up', 'Bathroom', 'Bathroom', 'Upper floor', 70),
-      light('bed1', 'Bedroom 1', 'Bedroom 1', 'Upper floor', 0),
+      ...group('hall', 'Hall', 'Hall', 'Ground floor', 80, ['ceiling 1', 'ceiling 2', 'shelf'], 3200),
+      ...group('bath_down', 'Bathroom', 'Bathroom', 'Ground floor', 0, ['ceiling', 'mirror']),
+      ...group('bed2', 'Bedroom 2', 'Bedroom 2', 'Ground floor', 0, ['ceiling', 'bedside']),
+      ...group('bed3', 'Bedroom 3', 'Bedroom 3', 'Ground floor', 30, ['ceiling', 'bedside'], 2100),
+      ...group('bed4', 'Bedroom 4', 'Bedroom 4', 'Ground floor', 0, ['ceiling', 'bedside']),
+      ...group('hall_up', 'Upper hall', 'Hall', 'Upper floor', 40, ['ceiling', 'stairs']),
+      ...group('kitchen', 'Kitchen', 'Kitchen', 'Upper floor', 100, ['ceiling 1', 'ceiling 2', 'counter'], 4600),
+      ...group('dining', 'Dining', 'Dining', 'Upper floor', 45, ['pendant']),
+      ...group('living', 'Living room', 'Living room', 'Upper floor', 60, ['floor lamp', 'window', 'shelf'], 2700, true),
+      ...group('bath_up', 'Bathroom', 'Bathroom', 'Upper floor', 70, ['ceiling', 'mirror'], 6000),
+      ...group('bed1', 'Bedroom 1', 'Bedroom 1', 'Upper floor', 0, ['left', 'right']),
       light('loft', 'Loft', 'Loft', 'Upper floor', 25),
-      light('cottage_room', 'Room', 'Small house', 'Small house', 0),
+      ...group('cottage_room', 'Room', 'Small house', 'Small house', 0, ['ceiling', 'bedside', 'desk']),
       light('cottage_porch', 'Porch', 'Small house', 'Small house', 25),
       light('tub', 'Hot tub', 'Hot tub', 'Spa', 60),
       light('sauna', 'Sauna', 'Sauna', 'Spa', 0),
@@ -55,6 +64,18 @@ export class Demo {
   }
 
   async call(action, id, data = {}) {
+    const members = this.list.find((x) => x.id === id).a.entity_id;
+    if (members) for (const m of members) this.apply(action, m, data);
+    this.apply(action, id, data);
+    // A group is as bright as its lit lamps on average, as in Hue.
+    for (const g of this.list.filter((x) => x.a.entity_id?.includes(id))) {
+      const lit = this.list.filter((x) => g.a.entity_id.includes(x.id) && x.state === 'on');
+      g.state = lit.length ? 'on' : 'off';
+      if (lit.length) g.a.brightness = lit.reduce((sum, x) => sum + x.a.brightness, 0) / lit.length; else delete g.a.brightness;
+    }
+  }
+
+  apply(action, id, data) {
     const e = this.list.find((x) => x.id === id);
     const service = action.split('.')[1];
     if (service === 'turn_off') { e.state = 'off'; delete e.a.brightness; }
