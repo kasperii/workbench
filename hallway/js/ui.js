@@ -58,6 +58,10 @@ export const zoneTitle = (z, name = z.name) => (z.more
 /** The list lies over the groups, which keep their space so nothing else on the panel moves. */
 export const zoneArea = (z, groups, one) => `<div class="area${z.open && z.more ? ' open' : ''}">${groups}${z.open && z.more ? `<div class="list" role="group" aria-label="Single lights, ${z.name}">${z.singles.map(one).join('')}</div>` : ''}</div>`;
 
+// Drawn rather than typed, so they sit in the exact middle of their buttons.
+export const minus = '<svg class="pm" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10H17"/></svg>';
+export const plus = '<svg class="pm" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10H17M10 3V17"/></svg>';
+
 export const stepAttrs = (d, by, label) => `type="button" data-act="step:${esc(d.key)}:${by}" aria-label="${esc(label)}"${(by > 0 ? d.value >= d.max : d.value <= d.min) ? ' disabled' : ''}`;
 
 const GEAR = Array.from({ length: 8 }, (_, i) => [[-14, 7.4], [-9, 10.2], [9, 10.2], [14, 7.4]].map(([a, r]) => polar(i * 45 + a, r, 12).join(' ')).join('L')).join('L');

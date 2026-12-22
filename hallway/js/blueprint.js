@@ -1,5 +1,5 @@
 import { FLOORS } from './plan.js';
-import { angle, chrome, cheapText, clock, grip, tubCost, zoneArea, zoneTitle, warmth, wheel, day, deg, dialAttrs, esc, lightAttrs, lightName, lightState, money, pickTabs, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tubCost, zoneArea, zoneTitle, warmth, wheel, day, deg, dialAttrs, esc, lightAttrs, lightName, lightState, minus, money, pickTabs, picked, plus, polar, stepAttrs, ticks, watts, hh } from './ui.js';
 
 // Floor plans with every lamp in its room. A brighter lamp has more rays.
 const RAYS = 12;
@@ -41,7 +41,7 @@ const ring = (d, label, inner) => {
 const flip = (t, label) => (t ? `<button type="button" class="switch" role="switch" aria-checked="${t.on}" data-act="set:${t.key}:${t.on ? 'off' : 'on'}"${t.gone ? ' disabled' : ''}><span>${label}</span><i><b>${t.on ? 'on' : 'off'}</b></i></button>` : '');
 const card = (title, { dial: d, now, status }, toggle, extra = '') => `<section class="card"><h2>${title}</h2>${extra ? `<p class="cost">${esc(extra)}</p>` : ''}
   ${d ? ring(d, `${title} temperature`, `<strong>${deg(now)}</strong><span class="status${d.turning ? ' turning' : ''}">${status}</span>`) : `<div class="read only"><strong>${deg(now)}</strong><span>now</span></div>`}
-  ${d ? `<div class="steps"><button ${stepAttrs(d, -d.step, `${title} cooler`)}>−</button><button ${stepAttrs(d, d.step, `${title} warmer`)}>+</button></div>` : ''}${toggle}</section>`;
+  ${d ? `<div class="steps"><button ${stepAttrs(d, -d.step, `${title} cooler`)}>${minus}</button><button ${stepAttrs(d, d.step, `${title} warmer`)}>${plus}</button></div>` : ''}${toggle}</section>`;
 
 function chart(e, sel) {
   const W = 360, H = 118, L = 30, B = 18;

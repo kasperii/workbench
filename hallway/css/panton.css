@@ -100,3 +100,13 @@
 .panton .area .lights { margin: 0; padding: 0; }
 [data-fits] .panton .area.open { flex: 1; margin-top: 0; }
 [data-fits] .panton .list { inset: .75rem 0 0; }
+
+.panton .ring i { transition: transform .2s ease-out, background .2s; }
+.panton .pm { width: 1.125rem; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.25; }
+/* Each bubble is a strip as tall as the block with a dot at its foot, so rising by 100% crosses the block. */
+.panton .bubbles { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.panton .bubbles i { position: absolute; bottom: 0; width: var(--size); height: 100%; opacity: 0; animation: bubble var(--rise) linear var(--wait) infinite; }
+.panton .bubbles i::before { content: ""; position: absolute; bottom: calc(-1 * var(--size)); width: var(--size); height: var(--size); border-radius: 50%; background: #fff; }
+.panton .blue > :not(.bubbles) { position: relative; }
+@keyframes bubble { 0% { transform: none; opacity: 0; } 10% { opacity: .4; } 60% { opacity: .3; } 100% { transform: translateY(-90%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .panton .bubbles { display: none; } }

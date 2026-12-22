@@ -1,16 +1,24 @@
-import { angle, chrome, cheapText, clock, grip, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, inkOn, lightName, lightState, money, pickTabs, picked, polar, stepAttrs, ticks, tintCss, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, inkOn, lightName, lightState, minus, money, pickTabs, picked, plus, polar, stepAttrs, ticks, tintCss, watts, hh } from './ui.js';
 
-// Blocks of flat colour. Lights are concentric circles: the inner disc grows with brightness.
+// Blocks of flat colour. Lights are concentric circles: the inner disc grows with brightness
+// and has the colour of the light.
 const dial = (d, label) => {
   const [x, y] = polar(angle(d), 72);
   return `<div class="dial" ${dialAttrs(d, label)}><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="face" cx="100" cy="100" r="100"/><g class="ticks">${ticks(9, 76, 97)}</g><circle class="knob" cx="${x}" cy="${y}" r="22"/></svg>${grip(x / 2, y / 2)}</div>`;
 };
-const light = (l) => `<button class="light${l.on ? ' on' : ''}" ${lightAttrs(l)}><span class="ring"><i style="transform:scale(${l.on ? (0.3 + 0.007 * l.pct).toFixed(3) : 0})"></i></span>${lightName(l)}<span class="state">${lightState(l)}</span></button>`;
+const light = (l) => `<button class="light${l.on ? ' on' : ''}" ${lightAttrs(l)}><span class="ring"><i style="transform:scale(${l.on ? (0.3 + 0.0058 * l.pct).toFixed(3) : 0});background:${tintCss(l.tint)}"></i></span>${lightName(l)}<span class="state">${lightState(l)}</span></button>`;
 const lights = (z) => zoneArea(z, `<div class="lights">${z.lights.map(light).join('') || '<p>No lights here yet. Add them in Settings.</p>'}</div>`, light);
 const onoff = (t, label) => (t ? `<div class="onoff" role="group" aria-label="${label}">
   <button type="button" data-act="set:${t.key}:on" aria-pressed="${t.on}"${t.gone ? ' disabled' : ''}>On</button>
   <button type="button" data-act="set:${t.key}:off" aria-pressed="${!t.on}"${t.gone ? ' disabled' : ''}>Off</button></div>` : '');
-const steps = (d, what) => (d ? `<div class="steps"><button ${stepAttrs(d, -d.step, `${what} cooler`)}>−</button><button ${stepAttrs(d, d.step, `${what} warmer`)}>+</button></div>` : '');
+const steps = (d, what) => (d ? `<div class="steps"><button ${stepAttrs(d, -d.step, `${what} cooler`)}>${minus}</button><button ${stepAttrs(d, d.step, `${what} warmer`)}>${plus}</button></div>` : '');
+
+// Hot water: nothing below 30°, a few bubbles from there, and slightly more up to 42°.
+// Each bubble keeps its own place and pace, so a change in temperature only adds or removes some.
+const bubbles = (t) => {
+  const n = t == null || t < 30 ? 0 : Math.round(4 + (10 * (Math.min(42, t) - 30)) / 12);
+  return `<div class="bubbles" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i style="left:${(6 + i * 61.8) % 90 + 4}%;--size:${(0.3125 + ((i * 7) % 5) * 0.09).toFixed(3)}rem;--rise:${7 + ((i * 5) % 7)}s;--wait:-${(i * 3.7) % 13}s"></i>`).join('')}</div>`;
+};
 
 const sub = (x) => `<p class="sub${x.dial?.turning ? ' turning' : ''}">${x.status || 'now'}</p>`;
 
@@ -44,7 +52,7 @@ export function panton(h, sel) {
         ${sub(small)}${steps(small.dial, 'Small house')}</div>
         ${small.boost ? `<div class="extra"><h3>Extra heating</h3>${onoff(small.boost, 'Extra heating, small house')}</div>` : ''}</div>
       ${lights(cottage)}</section>
-    <section class="block blue flip grow">${zoneTitle(spa, 'Hot tub')}
+    <section class="block blue flip grow">${bubbles(h.tub.now)}${zoneTitle(spa, 'Hot tub')}
       <div class="pair"><div><p class="huge">${deg(h.tub.now)}</p>
         ${sub(h.tub)}${steps(h.tub.dial, 'Hot tub')}</div>
         ${h.tub.heat ? `<div class="extra"><h3>Heat up</h3>${onoff(h.tub.heat, 'Hot tub heating')}${tubCost(e, sel) ? `<p class="cost">${esc(tubCost(e, sel))} to heat</p>` : ''}</div>` : ''}</div>
