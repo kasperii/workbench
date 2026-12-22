@@ -43,7 +43,7 @@ export function tubCost(e, sel) {
 }
 
 /** Attributes that make an element a dial: drag it round, or use the arrow keys. */
-export const dialAttrs = (d, label) => `role="slider" tabindex="0" aria-label="${esc(label)}" data-range="${esc(d.key)}" data-mode="dial" data-min="${d.min}" data-max="${d.max}" data-step="${d.step}" data-value="${d.value}" aria-valuemin="${d.min}" aria-valuemax="${d.max}" aria-valuenow="${d.value}" aria-valuetext="${d.value} degrees"${d.turning ? ' data-turning' : ''}`;
+export const dialAttrs = (d, label) => `role="slider" tabindex="0" aria-label="${esc(label)}" data-range="${esc(d.key)}" data-mode="dial" data-min="${d.min}" data-max="${d.max}" data-step="${d.step}" data-value="${d.value}" aria-valuemin="${d.min}" aria-valuemax="${d.max}" aria-valuenow="${d.value}" aria-valuetext="${d.value} ${d.unit || 'degrees'}"${d.turning ? ' data-turning' : ''}`;
 
 /** Attributes that make a light: tap to switch, drag sideways to dim. */
 export const lightAttrs = (l) => `type="button" data-act="${esc(l.key)}" aria-pressed="${l.on}" aria-label="${esc(l.name)}, ${l.gone ? 'no contact' : l.on ? `${l.pct} percent` : 'off'}"${l.gone ? ' disabled' : ''}${l.dims && !l.gone ? ` data-range="${esc(l.key)}" data-mode="x" data-min="0" data-max="100" data-step="5" data-value="${l.pct}"` : ''}`;
@@ -54,6 +54,22 @@ export const stepAttrs = (d, by, label) => `type="button" data-act="step:${esc(d
 export const chrome = (name) => `<nav class="chrome" aria-label="Panel">
   <button type="button" data-act="style" aria-label="Change design, now ${name}">${name}</button>
   <button type="button" data-act="setup">Settings</button></nav>`;
+
+/** The dials for a light's own colour: warmth, and hue if it has colours. `arc` is painted along the dial. */
+export function pickDials(l) {
+  const [lo, hi] = l.kelvin;
+  const steps = [0, 0.2, 0.4, 0.6, 0.8, 1];
+  const arc = (f) => `conic-gradient(from ${START}deg, ${steps.map((s) => `${f(s)} ${s * SWEEP}deg`).join(', ')}, transparent ${SWEEP}deg)`;
+  const hued = l.tint?.h != null;
+  return [
+    l.warm && { label: 'Warmth', text: hued ? 'not in use' : `${l.tint?.k ?? 2700} K`, ends: ['warm', 'cool'], arc: arc((s) => tintCss({ k: lo + s * (hi - lo) })),
+      d: { key: `warm:${l.id}`, min: lo, max: hi, step: 50, value: Math.min(hi, Math.max(lo, l.tint?.k ?? 2700)), unit: 'kelvin' } },
+    l.colour && { label: 'Colour', text: hued ? '' : 'not in use', ends: ['', ''], arc: arc((s) => `hsl(${s * 355} 100% 50%)`),
+      d: { key: `hue:${l.id}`, min: 0, max: 355, step: 5, value: Math.round(l.tint?.h ?? 0), unit: 'degrees of hue' } },
+  ].filter(Boolean);
+}
+/** Text on top of a light's colour. */
+export const inkOn = (t) => (t?.h > 215 && t.h < 295 && t.s > 50 ? '#fff' : '#0b0b0b');
 
 export const cheapText = (e) => (e.cheapest ? `Cheapest ${clock(e.cheapest.from).slice(0, 2)}–${clock(e.cheapest.to).slice(0, 2)}` : '');
 
@@ -104,7 +120,7 @@ export function gestures(root, { act, range, hold }) {
     swallow = false;
     const el = e.target.closest('[data-range]');
     if (!el || drag || e.button) return;
-    if (el.dataset.mode === 'dial' && e.pointerType === 'touch' && !('fits' in document.documentElement.dataset) && !e.target.closest('.grip')) return;
+    if (el.dataset.mode === 'dial' && e.pointerType === 'touch' && !('fits' in document.documentElement.dataset) && !e.target.closest('.grip, dialog')) return;
     const r = el.getBoundingClientRect();
     drag = { ...read(el), id: e.pointerId, x: e.clientX, cx: r.left + r.width / 2, cy: r.top + r.height / 2, moved: false, el };
     drag.raw = drag.value;

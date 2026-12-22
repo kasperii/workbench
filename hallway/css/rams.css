@@ -41,14 +41,14 @@
 .rams .foot { margin: auto 0 1rem; line-height: 1.4; }
 
 .rams .bank { padding: .75rem 1rem 1rem; min-width: 0; }
-.rams .lights { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: 1rem .5rem; margin-top: .875rem; }
+.rams .lights { display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: 1rem .25rem; margin-top: .875rem; }
 .rams .light { display: grid; justify-items: center; align-content: start; text-align: center; }
-.rams .light svg { width: 4rem; margin-bottom: .5rem; }
-.rams .light circle { fill: #dededa; stroke: transparent; stroke-width: 2.5; transition: fill .15s; }
+.rams .light svg { width: 3.75rem; margin-bottom: .5rem; }
+.rams .light circle { fill: #dededa; transition: fill .15s; }
 .rams .light line { stroke: #111; stroke-width: 4; }
-.rams .light.on circle { fill: var(--tint); stroke: #111; }
+.rams .light.on circle { fill: var(--tint); }
 .rams .light .state { color: #5d5d5a; margin-top: .125rem; }
-.rams .light:disabled circle { fill: none; stroke: #111; stroke-dasharray: 4 4; }
+.rams .light:disabled circle { fill: none; stroke: #111; stroke-width: 1.5; stroke-dasharray: 4 4; }
 
 .rams .unit + .unit, .rams .bank + .bank { border-top: 1px solid var(--line); }
 @media (min-width: 700px) {
@@ -65,3 +65,10 @@
   .rams .unit + .unit, .rams .bank + .bank { border-top: 0; border-left: 1px solid var(--line); }
 }
 @media (max-width: 699px) { .rams header { flex-wrap: wrap; gap: .75rem 1.25rem; } .rams .alloff { margin-left: 0; } }
+
+[data-style=rams] .picker h1 { font-size: 1.25rem; }
+[data-style=rams] .picker .arc { inset: 1%; -webkit-mask: radial-gradient(closest-side, transparent 87%, #000 87.5%); mask: radial-gradient(closest-side, transparent 87%, #000 87.5%); }
+[data-style=rams] .picker .ticks { stroke: #111; stroke-width: 1.5; }
+[data-style=rams] .picker .cap { fill: #0c0c0c; } [data-style=rams] .picker .hand { stroke: #fff; stroke-width: 5; }
+[data-style=rams] .picker .ends { display: flex; justify-content: space-between; min-height: 1.45em; }
+[data-style=rams] .picker .done { border: 1px solid var(--line); }
