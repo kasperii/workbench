@@ -1,7 +1,7 @@
 // A made-up home with the same interface as the real transports.
 const light = (id, name, area, floor, pct) => ({
   id: `light.${id}`, name, area, floor, state: pct ? 'on' : 'off',
-  a: { supported_color_modes: ['color_temp', 'xy'], color_mode: 'color_temp', color_temp_kelvin: { kitchen: 4600, study: 6000, hall: 3200, landing: 2100 }[id] || 2700, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500, ...(pct ? { brightness: Math.round(pct * 2.55) } : {}) },
+  a: { supported_color_modes: ['color_temp', 'xy'], color_mode: 'color_temp', color_temp_kelvin: { kitchen: 4600, bath_up: 6000, hall: 3200, bed3: 2100 }[id] || 2700, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500, ...(pct ? { brightness: Math.round(pct * 2.55) } : {}) },
 });
 const climate = (id, name, floor, now, target, min, max, on = true) => ({
   id: `climate.${id}`, name, area: '', floor, state: on ? 'heat' : 'off',
@@ -23,17 +23,19 @@ export class Demo {
     this.use = USE;
     this.list = [
       light('hall', 'Hall', 'Hall', 'Ground floor', 80),
-      light('kitchen', 'Kitchen', 'Kitchen', 'Ground floor', 100),
-      light('dining', 'Dining table', 'Kitchen', 'Ground floor', 45),
-      light('living', 'Living room', 'Living room', 'Ground floor', 60),
-      light('porch', 'Porch', 'Porch', 'Ground floor', 0),
-      light('landing', 'Landing', 'Landing', 'Upper floor', 30),
-      light('bedroom', 'Bedroom', 'Bedroom', 'Upper floor', 0),
-      light('study', 'Study', 'Study', 'Upper floor', 70),
-      light('bathroom', 'Bathroom', 'Bathroom', 'Upper floor', 0),
+      light('bath_down', 'Bathroom', 'Bathroom', 'Ground floor', 0),
+      light('bed2', 'Bedroom 2', 'Bedroom 2', 'Ground floor', 0),
+      light('bed3', 'Bedroom 3', 'Bedroom 3', 'Ground floor', 30),
+      light('bed4', 'Bedroom 4', 'Bedroom 4', 'Ground floor', 0),
+      light('kitchen', 'Kitchen', 'Kitchen', 'Upper floor', 100),
+      light('dining', 'Dining', 'Dining', 'Upper floor', 45),
+      light('living', 'Living room', 'Living room', 'Upper floor', 60),
+      light('bath_up', 'Bathroom', 'Bathroom', 'Upper floor', 70),
+      light('bed1', 'Bedroom 1', 'Bedroom 1', 'Upper floor', 0),
+      light('loft', 'Loft', 'Loft', 'Upper floor', 25),
       light('cottage_room', 'Room', 'Small house', 'Small house', 0),
-      light('cottage_loft', 'Loft', 'Small house', 'Small house', 25),
-      light('tub', 'Hot tub', 'Hot tub', 'Spa', 0),
+      light('cottage_porch', 'Porch', 'Small house', 'Small house', 25),
+      light('tub', 'Hot tub', 'Hot tub', 'Spa', 60),
       light('sauna', 'Sauna', 'Sauna', 'Spa', 0),
       climate('main', 'Main house', 'Ground floor', 20.5, 21, 10, 28),
       climate('cottage', 'Small house', 'Small house', 15.5, 16, 8, 28),

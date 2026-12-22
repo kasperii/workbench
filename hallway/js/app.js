@@ -1,12 +1,13 @@
 import { HassPanel, host } from './hass.js';
 import { Demo } from './demo.js';
-import { HOUSES, ROLES, ZONES, build, fits, sameTint, guess, hourOf, shift, switchCommand, wanted } from './model.js';
-import { clock, esc, gestures, patch, tintCss } from './ui.js';
-import { panton } from './panton.js';
-import { blueprint } from './blueprint.js';
-import { rams } from './rams.js';
+import { HOUSES, PLACES, ROLES, build, fits, placeOf, sameTint, guess, hourOf, shift, switchCommand, wanted } from './model.js';
+import { clock, esc, gestures, patch } from './ui.js';
+import { panton, pantonPick } from './panton.js';
+import { blueprint, blueprintPick } from './blueprint.js';
+import { rams, ramsPick } from './rams.js';
 
 const STYLES = { panton, blueprint, rams };
+const PICKERS = { panton: pantonPick, blueprint: blueprintPick, rams: ramsPick };
 const POLL = 5000;
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -20,6 +21,7 @@ const demo = !inside; // opened as an ordinary web page: a made-up home
 const asked = location.hash.slice(1); // #rams opens in that design
 let style = STYLES[asked] ? asked : store.get('style', 'panton');
 if (!STYLES[style]) style = 'panton';
+let picking = ''; // the light whose colour is being chosen
 let transport = null, plan = null, entities = [], home = null;
 let log = store.get('log', {});
 let sel = null, selTimer = 0, seen = 0, polling = false, revision = 0;
@@ -36,6 +38,10 @@ function draw() {
   for (const [k, p] of pending) if (p.until < now) pending.delete(k);
   home = build(entities, plan, pending, demo ? demoLog() : log, now);
   patch(app, STYLES[style](home, sel));
+  if (picking) {
+    const l = allLights().find((x) => x.key === picking);
+    if (l) patch(sheet, PICKERS[style](l)); else sheet.close();
+  }
   const page = document.scrollingElement;
   document.documentElement.toggleAttribute('data-fits', page.scrollHeight <= page.clientHeight + 1);
 }
@@ -189,24 +195,24 @@ function hold(key) {
   if (sheet.open) return;
   const l = allLights().find((x) => x.key === key);
   if (!l.warm && !l.colour) return say(`${l.name} cannot change colour.`);
-  const [lo, hi] = l.kelvin;
-  const stops = [0, 0.25, 0.5, 0.75, 1].map((f) => tintCss({ k: lo + f * (hi - lo) })).join(', ');
-  show(`<form id="tint" data-light="${esc(l.id)}"><h1><i class="swatch" style="background:${tintCss(l.tint)}"></i>${esc(l.name)}</h1>
-    ${l.warm ? `<label>Warm to cool<input type="range" name="k" min="${lo}" max="${hi}" step="50" value="${l.tint?.k ?? 2700}" style="--track:linear-gradient(to right, ${stops})"></label>` : ''}
-    ${l.colour ? `<label>Colour<input type="range" name="h" min="0" max="359" step="1" value="${Math.round(l.tint?.h ?? 0)}" style="--track:linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red)"></label>` : ''}
-    <div class="row"><button type="button" data-do="close" class="primary">Done</button></div></form>`);
+  picking = key;
+  sheet.dataset.kind = 'colour';
+  sheet.replaceChildren();
+  draw();
+  sheet.showModal();
 }
-sheet.addEventListener('input', (e) => {
-  const form = e.target.closest('#tint');
-  if (!form) return;
-  const id = form.dataset.light, v = Number(e.target.value);
-  const tint = e.target.name === 'k' ? { k: v } : { h: v, s: 100 };
-  form.querySelector('.swatch').style.background = tintCss(tint);
-  ask(`tint:${id}`, tint, () => [{ action: 'light.turn_on', id, data: tint.k ? { color_temp_kelvin: tint.k } : { hs_color: [tint.h, tint.s] } }], 200);
+gestures(sheet, {
+  act() {}, hold() {},
+  range(key, value) {
+    const i = key.indexOf(':'), id = key.slice(i + 1);
+    const tint = key.slice(0, i) === 'warm' ? { k: value } : { h: value, s: 100 };
+    ask(`tint:${id}`, tint, () => [{ action: 'light.turn_on', id, data: tint.k ? { color_temp_kelvin: tint.k } : { hs_color: [tint.h, tint.s] } }], 200);
+  },
 });
+sheet.addEventListener('close', () => { picking = ''; });
 // A tap outside closes it, but only a tap that also began outside: not the end of the long press.
 let outside = false;
-sheet.addEventListener('pointerdown', (e) => { outside = e.target === sheet && Boolean(sheet.querySelector('#tint')); });
+sheet.addEventListener('pointerdown', (e) => { outside = e.target === sheet && Boolean(picking); });
 sheet.addEventListener('click', (e) => { if (outside && e.target === sheet) sheet.close(); });
 
 const hands = gestures(app, { act, range, hold });
@@ -214,6 +220,8 @@ const hands = gestures(app, { act, range, hold });
 // ---- settings ----------------------------------------------------------------------------------
 
 function show(html) {
+  picking = '';
+  delete sheet.dataset.kind;
   sheet.innerHTML = html;
   if (!sheet.open) sheet.showModal();
 }
@@ -239,13 +247,14 @@ async function setup(all) {
     }
     if (!sheet.open) return;
   }
-  const option = (v, label, now) => `<option value="${esc(v)}"${v === now ? ' selected' : ''}>${esc(label)}</option>`;
+  const option = (v, label, chosen) => `<option value="${esc(v)}"${v === chosen ? ' selected' : ''}>${esc(label)}</option>`;
   const about = (e) => esc([e.name, e.area].filter((x, i, l) => x && l.indexOf(x) === i).join(', '));
-  const rows = (kind, list, places) => list.map((e) => `<label class="pick"><span>${about(e)}<small>${esc(e.id)}</small></span><select name="${kind}|${esc(e.id)}">${places.map(([v, n]) => option(v, n, plan[kind][e.id] ?? 'hide')).join('')}${option('hide', 'Not shown', plan[kind][e.id] ?? 'hide')}</select></label>`).join('');
+  const now = (kind, e) => (kind === 'lights' ? placeOf(plan.lights[e.id], e) : plan.heaters[e.id]) ?? 'hide';
+  const rows = (kind, list, places) => list.map((e) => `<label class="pick"><span>${about(e)}<small>${esc(e.id)}</small></span><select name="${kind}|${esc(e.id)}">${places.map(([v, n]) => option(v, n, now(kind, e))).join('')}${option('hide', 'Not shown', now(kind, e))}</select></label>`).join('');
   const lights = all.filter((e) => e.id.startsWith('light.'));
   const heaters = all.filter((e) => /^(climate|water_heater)\./.test(e.id));
   show(`<form id="plan"><h1>Settings</h1>
-    <h2>Lights</h2>${rows('lights', lights, ZONES) || '<p>Home Assistant has no lights that this user can see.</p>'}
+    <h2>Lights</h2>${rows('lights', lights, PLACES) || '<p>Home Assistant has no lights that this user can see.</p>'}
     <h2>Heating</h2><p>One dial moves every thermostat in a house by the same amount.</p>${rows('heaters', heaters, HOUSES) || '<p>No thermostats found.</p>'}
     <h2>Switches and sensors</h2>${ROLES.map(([r, label]) => `<label class="pick"><span>${label}</span><select name="roles|${r}">${option('', 'Not shown', plan.roles[r] || '')}${all.filter(fits[r]).map((e) => option(e.id, `${e.name} (${e.id})`, plan.roles[r])).join('')}</select></label>`).join('')}
     ${demo ? '<p class="hint">This is a demo home. Nothing real is being controlled.</p>' : ''}

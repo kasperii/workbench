@@ -1,5 +1,7 @@
 // Turns a flat list of entities plus the saved room plan into the home the three designs draw.
 
+import { FLOORS, floorOf, roomIn } from './plan.js';
+
 export const ZONES = [
   ['ground', 'Ground floor'], ['up', 'Upper floor'], ['small', 'Small house'], ['spa', 'Hot tub & sauna'],
 ];
@@ -33,20 +35,29 @@ export const fits = {
 
 const SPA = /hot.?tub|\btub\b|\bspa\b|sauna|bastu|badtunna|jacuzzi/;
 const SMALL = /small.?house|guest|cottage|annex|gäst|lillstuga|attefall|friggebod|lilla.?huset/;
-const UP = /upper|upstairs|övervåning|first floor|second floor|(floor|våning|plan).?2|bedroom|sovrum/;
+const UP = /upper|upstairs|övervåning|övre|second floor|(floor|våning|plan).?2/;
+const GROUND = /ground|downstairs|botten|nedre|entréplan|(floor|våning|plan).?1/;
 const words = (e) => `${e.floor} ${e.area} ${e.name} ${e.id.split('.')[1].replaceAll('_', ' ')}`.toLowerCase();
 
 function zoneOf(e) {
   const w = words(e);
-  return SPA.test(w) ? 'spa' : SMALL.test(w) ? 'small' : UP.test(w) ? 'up' : 'ground';
+  return SPA.test(w) ? 'spa' : SMALL.test(w) ? 'small' : UP.test(w) ? 'up' : GROUND.test(w) ? 'ground' : floorOf(w) || 'ground';
 }
+
+/** A light's place is saved as 'zone' or 'zone/room'. */
+const place = (zone, e) => [zone, roomIn(zone, words(e))].filter(Boolean).join('/');
+export const PLACES = ZONES.flatMap(([z, name]) => {
+  const rooms = Object.entries(FLOORS[z].rooms);
+  return rooms.length ? rooms.map(([r, [label]]) => [`${z}/${r}`, `${name}: ${label.toLowerCase()}`]) : [[z, name]];
+});
+export const placeOf = (saved, e) => (!saved || saved === 'hide' || saved.includes('/') ? saved : place(saved, e));
 
 /** First guess at the plan. Everything here can be corrected in Rooms and sensors. */
 export function guess(entities) {
   const plan = { lights: {}, heaters: {}, roles: {} };
   const lights = entities.filter((e) => domain(e) === 'light');
   const single = lights.some((e) => !e.a.is_hue_group);
-  for (const e of lights) plan.lights[e.id] = single && e.a.is_hue_group ? 'hide' : zoneOf(e);
+  for (const e of lights) plan.lights[e.id] = single && e.a.is_hue_group ? 'hide' : place(zoneOf(e), e);
   for (const e of entities.filter(isHeater)) {
     const z = zoneOf(e);
     plan.heaters[e.id] = z === 'spa' || z === 'small' ? z : 'main';
@@ -128,12 +139,12 @@ export function build(entities, plan, pending = new Map(), log = {}, now = Date.
 
   const zones = ZONES.map(([id, name]) => ({
     id, name,
-    lights: Object.entries(plan.lights).filter(([lid, z]) => z === id && by.has(lid)).map(([lid]) => {
+    lights: Object.entries(plan.lights).filter(([lid, z]) => z.split('/')[0] === id && by.has(lid)).map(([lid, z]) => {
       const e = by.get(lid);
       const modes = e.a.supported_color_modes;
       const real = e.state !== 'on' ? 0 : e.a.brightness == null ? 100 : Math.max(1, Math.round(e.a.brightness / 2.55));
       const pct = ask(`light:${lid}`, real);
-      return { id: lid, key: `light:${lid}`, name: e.name, real, pct, on: pct > 0, gone: gone(e), dims: !modes || modes.some((m) => m !== 'onoff'),
+      return { id: lid, room: placeOf(z, e).split('/')[1] || '', key: `light:${lid}`, name: e.name, real, pct, on: pct > 0, gone: gone(e), dims: !modes || modes.some((m) => m !== 'onoff'),
         realTint: tintOf(e), tint: ask(`tint:${lid}`, tintOf(e)),
         warm: Boolean(modes?.includes('color_temp')), colour: Boolean(modes?.some((m) => COLOUR.includes(m))),
         kelvin: [e.a.min_color_temp_kelvin || 2000, e.a.max_color_temp_kelvin || 6500] };

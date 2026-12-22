@@ -38,9 +38,19 @@ svg { display: block; overflow: visible; }
 #sheet .hint { font-size: .9em; margin-top: .5em; opacity: .8; }
 #sheet .error { margin-top: 1em; font-weight: 600; }
 #sheet .error:empty { display: none; }
-#sheet .swatch { display: inline-block; width: 1.25em; height: 1.25em; margin-right: .5em; border: 1px solid var(--line); border-radius: 50%; vertical-align: -.2em; }
-#sheet input[type=range] { appearance: none; -webkit-appearance: none; height: 3.25rem; margin-top: .5em; padding: 0 .25rem; border-radius: 1.625rem; background: var(--track); touch-action: none; }
-#sheet input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 2.75rem; height: 2.75rem; border: .1875rem solid #111; border-radius: 50%; background: #fff; }
+#sheet[data-kind=colour] { width: fit-content; max-width: 94vw; }
+#sheet .picker { position: relative; display: grid; gap: 1.25rem; justify-items: center; user-select: none; -webkit-user-select: none; }
+#sheet .picker h1 { justify-self: start; margin: 0; }
+#sheet .picker h2 { margin: 0; font-size: 1em; }
+#sheet .dials { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem 2rem; text-align: center; }
+#sheet .dial { width: 15rem; aspect-ratio: 1; border-radius: 50%; touch-action: none; }
+#sheet .dial svg { position: relative; }
+#sheet .arc { position: absolute; border-radius: 50%; }
+#sheet .done { min-width: 8rem; height: 2.75rem; }
+[data-style=panton] #sheet { border: 0; border-radius: 1.75rem; }
+[data-style=panton] #sheet .row button, [data-style=panton] #sheet :is(select) { border-radius: 1.375rem; }
+[data-style=blueprint] #sheet { border-radius: 1.75rem; }
+[data-style=blueprint] #sheet .row button, [data-style=blueprint] #sheet select { border-radius: 1.375rem; }
 #sheet .row { display: flex; flex-wrap: wrap; gap: .75em; margin-top: 1.5em; }
 #sheet .row button { min-height: 2.75em; padding: 0 1.25em; border: 1px solid var(--line); }
 #sheet .row .primary { background: var(--ink); color: var(--sheet); }

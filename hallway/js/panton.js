@@ -1,4 +1,4 @@
-import { angle, chrome, cheapText, clock, grip, tubCost, deg, dialAttrs, esc, lightAttrs, lightState, money, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tubCost, deg, dialAttrs, esc, lightAttrs, inkOn, lightState, money, pickDials, picked, polar, stepAttrs, ticks, tintCss, watts, hh } from './ui.js';
 
 // Blocks of flat colour. Lights are concentric circles: the inner disc grows with brightness.
 const dial = (d, label) => {
@@ -51,3 +51,10 @@ export function panton(h, sel) {
       ${lights(spa)}</section>
   </div></div>`;
 }
+
+/** A block in the light's own colour, with the same round dials. */
+export const pantonPick = (l) => `<div class="picker" style="--c:${tintCss(l.tint)};--on:${inkOn(l.tint)}"><h1>${esc(l.name)}</h1>
+  <div class="dials">${pickDials(l).map(({ d, label, text, arc }) => {
+    const [x, y] = polar(angle(d), 72);
+    return `<div><div class="dial" style="background:${arc}" ${dialAttrs(d, label)}><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="knob" cx="${x}" cy="${y}" r="22"/></svg></div><h2>${label}</h2><p>${text}</p></div>`;
+  }).join('')}</div><button type="button" class="done" data-do="close">Done</button></div>`;
