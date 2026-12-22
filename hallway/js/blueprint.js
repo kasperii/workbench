@@ -1,5 +1,5 @@
 import { FLOORS } from './plan.js';
-import { angle, chrome, cheapText, clock, grip, tubCost, day, deg, dialAttrs, esc, lightAttrs, lightState, money, pickDials, picked, polar, stepAttrs, ticks, tintCss, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tubCost, warmth, wheel, day, deg, dialAttrs, esc, lightAttrs, lightState, money, pickTabs, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
 
 // Floor plans with every lamp in its room. A brighter lamp has more rays.
 const RAYS = 12;
@@ -69,7 +69,7 @@ export function blueprint(h, sel) {
   const [ground, up, cottage, spa] = h.zones;
   const e = h.energy, p = picked(e, sel), [w, wu] = watts(e.watts);
   return `<div class="blueprint">
-  <header><h1>${clock(h.now)}</h1><p>${day(h.now)}${h.outdoor == null ? '' : `<br>${deg(h.outdoor)} outside`}</p>
+  <header><h1>${clock(h.now)}</h1>${h.outdoor == null ? '' : `<p>${deg(h.outdoor)}<span> outside</span></p>`}<p class="date">${day(h.now)}</p>
     <button type="button" class="alloff" data-act="alloff"${h.anyLight ? '' : ' disabled'}>All lights off</button>${chrome('Blueprint')}</header>
   <div class="figs">
     <div class="fig tub" role="group" aria-label="Hot tub">${spa.lights.filter((l) => l.room !== 'sauna').map(room).join('')}
@@ -88,9 +88,11 @@ export function blueprint(h, sel) {
   </div></div>`;
 }
 
-/** Two more instruments: a ruled ring with the colours along its edge. */
-export const blueprintPick = (l) => `<div class="picker"><h1>${esc(l.name)}<i class="swatch" style="background:${tintCss(l.tint)}"></i></h1>
-  <div class="dials">${pickDials(l).map(({ d, label, text, arc }) => {
-    const [x, y] = polar(angle(d), 76);
-    return `<div class="dial" ${dialAttrs(d, label)}><span class="arc" style="background:${arc}"></span><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="76"/><g class="ticks">${ticks(37, 62, 70)}</g><circle class="dot" cx="${x}" cy="${y}" r="7"/></svg><div class="read"><b>${label}</b><span>${text}</span></div></div>`;
-  }).join('')}</div><button type="button" class="done" data-do="close">Done</button></div>`;
+/** One more instrument: a ruled ring with the whites along its edge, or the colour circle. */
+export const blueprintPick = (l, mode) => {
+  const { d, text, arc } = warmth(l);
+  const [x, y] = polar(angle(d), 76);
+  return `<div class="picker"><h1>${esc(l.name)}</h1>${pickTabs(l, mode)}
+  ${mode === 'colour' ? wheel(l) : `<div class="dial" ${dialAttrs(d, 'Warmth')}><span class="arc" style="background:${arc}"></span><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="76"/><g class="ticks">${ticks(37, 62, 70)}</g><circle class="dot" cx="${x}" cy="${y}" r="7"/></svg><div class="read"><b>Warmth</b><span>${text}</span></div></div>`}
+  <button type="button" class="done" data-do="close">Done</button></div>`;
+};

@@ -1,7 +1,7 @@
 // A made-up home with the same interface as the real transports.
 const light = (id, name, area, floor, pct) => ({
   id: `light.${id}`, name, area, floor, state: pct ? 'on' : 'off',
-  a: { supported_color_modes: ['color_temp', 'xy'], color_mode: 'color_temp', color_temp_kelvin: { kitchen: 4600, bath_up: 6000, hall: 3200, bed3: 2100 }[id] || 2700, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500, ...(pct ? { brightness: Math.round(pct * 2.55) } : {}) },
+  a: { supported_color_modes: id === 'living' ? ['color_temp', 'xy'] : ['color_temp'], color_mode: 'color_temp', color_temp_kelvin: { kitchen: 4600, bath_up: 6000, hall: 3200, bed3: 2100 }[id] || 2700, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500, ...(pct ? { brightness: Math.round(pct * 2.55) } : {}) },
 });
 const climate = (id, name, floor, now, target, min, max, on = true) => ({
   id: `climate.${id}`, name, area: '', floor, state: on ? 'heat' : 'off',

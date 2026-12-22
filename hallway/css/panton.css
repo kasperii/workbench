@@ -15,13 +15,14 @@
 .panton .big { font-size: 2.75rem; line-height: 1; letter-spacing: -.045em; }
 .panton small { font-size: 1rem; letter-spacing: -.01em; margin-left: .25rem; }
 
-.panton header.block { flex-direction: row; align-items: center; gap: 1.75rem; padding-block: .75rem; }
-.panton header h1 { font-size: 2.5rem; line-height: 1; letter-spacing: -.05em; }
-.panton header p { font-size: 1.25rem; }
+.panton header.block { flex-direction: row; align-items: center; gap: 1rem; padding: .3125rem .5rem .3125rem 1.25rem; }
+.panton header h1 { font-size: 1.75rem; line-height: 1; letter-spacing: -.05em; }
+.panton header p { font-size: 1.125rem; }
 .panton header p b { font-weight: 500; }
-.panton .chrome { gap: .5rem; }
-.panton .alloff { margin-left: auto; }
-.panton .alloff, .panton .chrome button { height: 2.75rem; padding: 0 1.25rem; border-radius: 1.375rem; background: #ececec; font-size: 1rem; }
+.panton .chrome { gap: .375rem; }
+.panton .alloff { margin-left: auto; white-space: nowrap; }
+.panton .alloff { height: 2.75rem; padding: 0 1.25rem; border-radius: 1.375rem; font-size: 1rem; }
+.panton .chrome button { border-radius: 50%; background: #ececec; }
 .panton .alloff { background: #000; color: #fff; }
 .panton .alloff:disabled { background: #ececec; color: #6a6a6a; }
 
@@ -68,14 +69,23 @@
   .panton .col:nth-of-type(2) { grid-template-rows: 1fr auto auto; }
   .panton .col:last-child { grid-column: auto; grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
 }
+/* Lights come first when the page is stacked. */
+@media (max-width: 899px), (orientation: portrait) {
+  .panton header { order: -2; }
+  .panton .col:nth-of-type(2) { order: -1; }
+}
 @media (max-width: 699px) {
-  .panton header.block { flex-wrap: wrap; gap: .75rem 1.25rem; }
-  .panton .alloff { margin-left: 0; }
+  .panton header.block { gap: .625rem; padding-left: 1rem; }
+  .panton .alloff { padding: 0 .875rem; }
+  .panton .col { display: contents; }
+  .panton :is(.pink, .yellow) { order: -1; }
+  .panton .sky { order: 1; }
 }
 
 [data-style=panton] #sheet[data-kind=colour] { padding: 0; }
 [data-style=panton] .picker { padding: 1.5rem 1.75rem; background: var(--c); color: var(--on); font-weight: 500; letter-spacing: -.02em; transition: background .15s; }
-[data-style=panton] .picker .dial { outline: .375rem solid #000; }
+[data-style=panton] :is(.picker .dial, .picker .wheel) { outline: .375rem solid #000; margin: .375rem; }
+[data-style=panton] .picker .tabs button { border-radius: 1.375rem; }
+[data-style=panton] .picker .tabs [aria-pressed=true] { background: #000; color: #fff; }
 [data-style=panton] .picker .knob { fill: #000; }
-[data-style=panton] .picker h2 { margin-top: 1rem !important; font-size: 1.25rem !important; }
 [data-style=panton] .picker .done { border-radius: 1.375rem; background: #000; color: #fff; }

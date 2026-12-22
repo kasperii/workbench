@@ -21,6 +21,9 @@ button:disabled { cursor: default; }
 :focus-visible { outline: .1875rem solid currentColor; outline-offset: .1875rem; }
 svg { display: block; overflow: visible; }
 .chrome { display: flex; }
+.chrome button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; }
+.chrome svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+@media (max-width: 699px) { header p span { display: none; } }
 
 #notice { position: fixed; left: 50%; bottom: 1.25rem; translate: -50% 0; max-width: min(40rem, 92vw); background: var(--ink); color: var(--sheet); padding: .75rem 1.25rem; font-size: 1rem; line-height: 1.35; z-index: 10; }
 #notice[hidden] { display: none; }
@@ -38,12 +41,15 @@ svg { display: block; overflow: visible; }
 #sheet .hint { font-size: .9em; margin-top: .5em; opacity: .8; }
 #sheet .error { margin-top: 1em; font-weight: 600; }
 #sheet .error:empty { display: none; }
-#sheet[data-kind=colour] { width: fit-content; max-width: 94vw; }
-#sheet .picker { position: relative; display: grid; gap: 1.25rem; justify-items: center; user-select: none; -webkit-user-select: none; }
-#sheet .picker h1 { justify-self: start; margin: 0; }
-#sheet .picker h2 { margin: 0; font-size: 1em; }
-#sheet .dials { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem 2rem; text-align: center; }
-#sheet .dial { width: 15rem; aspect-ratio: 1; border-radius: 50%; touch-action: none; }
+#sheet[data-kind=colour] { width: fit-content; max-width: 94vw; padding: 1.25rem 1.5rem; }
+#sheet .picker { position: relative; display: grid; gap: 1rem; justify-items: center; text-align: center; user-select: none; -webkit-user-select: none; }
+#sheet .picker h1 { justify-self: start; margin: 0; font-size: 1.375em; }
+#sheet .picker p { min-height: 1.45em; }
+#sheet .dial, #sheet .wheel { position: relative; width: min(16rem, 72vw); aspect-ratio: 1; border-radius: 50%; touch-action: none; }
+#sheet .wheel { background: radial-gradient(closest-side, #fff, rgb(255 255 255 / 0)), conic-gradient(from 90deg, red, yellow, lime, cyan, blue, magenta, red); cursor: crosshair; }
+#sheet .wheel i { position: absolute; width: 2.5rem; height: 2.5rem; translate: -50% -50%; border: .1875rem solid #fff; border-radius: 50%; box-shadow: 0 0 0 .125rem #111; pointer-events: none; }
+#sheet .tabs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+#sheet .tabs button { height: 2.75rem; }
 #sheet .dial svg { position: relative; }
 #sheet .arc { position: absolute; border-radius: 50%; }
 #sheet .done { min-width: 8rem; height: 2.75rem; }

@@ -51,23 +51,30 @@ export const lightState = (l) => (l.gone ? 'no contact' : !l.on ? 'off' : l.dims
 
 export const stepAttrs = (d, by, label) => `type="button" data-act="step:${esc(d.key)}:${by}" aria-label="${esc(label)}"${(by > 0 ? d.value >= d.max : d.value <= d.min) ? ' disabled' : ''}`;
 
+const GEAR = Array.from({ length: 8 }, (_, i) => [[-14, 7.4], [-9, 10.2], [9, 10.2], [14, 7.4]].map(([a, r]) => polar(i * 45 + a, r, 12).join(' ')).join('L')).join('L');
 export const chrome = (name) => `<nav class="chrome" aria-label="Panel">
-  <button type="button" data-act="style" aria-label="Change design, now ${name}">${name}</button>
-  <button type="button" data-act="setup">Settings</button></nav>`;
+  <button type="button" data-act="style" title="Change design" aria-label="Change design, now ${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12Z"/><circle cx="12" cy="12" r="3.2"/></svg></button>
+  <button type="button" data-act="setup" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M${GEAR}Z"/><circle cx="12" cy="12" r="3.2"/></svg></button></nav>`;
 
-/** The dials for a light's own colour: warmth, and hue if it has colours. `arc` is painted along the dial. */
-export function pickDials(l) {
+/** The warmth dial. `arc` is the scale of whites painted along it. */
+export function warmth(l) {
   const [lo, hi] = l.kelvin;
-  const steps = [0, 0.2, 0.4, 0.6, 0.8, 1];
-  const arc = (f) => `conic-gradient(from ${START}deg, ${steps.map((s) => `${f(s)} ${s * SWEEP}deg`).join(', ')}, transparent ${SWEEP}deg)`;
-  const hued = l.tint?.h != null;
-  return [
-    l.warm && { label: 'Warmth', text: hued ? 'not in use' : `${l.tint?.k ?? 2700} K`, ends: ['warm', 'cool'], arc: arc((s) => tintCss({ k: lo + s * (hi - lo) })),
-      d: { key: `warm:${l.id}`, min: lo, max: hi, step: 50, value: Math.min(hi, Math.max(lo, l.tint?.k ?? 2700)), unit: 'kelvin' } },
-    l.colour && { label: 'Colour', text: hued ? '' : 'not in use', ends: ['', ''], arc: arc((s) => `hsl(${s * 355} 100% 50%)`),
-      d: { key: `hue:${l.id}`, min: 0, max: 355, step: 5, value: Math.round(l.tint?.h ?? 0), unit: 'degrees of hue' } },
-  ].filter(Boolean);
+  const k = Math.min(hi, Math.max(lo, l.tint?.k ?? 2700));
+  const stops = [0, 0.2, 0.4, 0.6, 0.8, 1].map((s) => `${tintCss({ k: lo + s * (hi - lo) })} ${s * SWEEP}deg`);
+  return {
+    text: `${k} K`,
+    arc: `conic-gradient(from ${START}deg, ${stops.join(', ')}, transparent ${SWEEP}deg)`,
+    d: { key: `warm:${l.id}`, min: lo, max: hi, step: 50, value: k, unit: 'kelvin' },
+  };
 }
+/** The full colour circle: hue runs round it, white is in the middle. */
+export function wheel(l) {
+  const h = Math.round(l.tint?.h ?? 0), s = Math.round(l.tint?.h == null ? 0 : l.tint.s);
+  const [x, y] = polar(h + 90, s / 2, 50);
+  return `<div class="wheel" role="slider" tabindex="0" aria-label="Colour" aria-valuemin="0" aria-valuemax="359" aria-valuenow="${h}" aria-valuetext="hue ${h} degrees, ${s} percent strong" data-range="hue:${esc(l.id)}" data-mode="wheel" data-h="${h}" data-s="${s}"><i style="left:${x}%;top:${y}%;background:${tintCss({ h, s })}"></i></div>`;
+}
+/** Lights with both get a choice; the rest just get the one control they have. */
+export const pickTabs = (l, mode) => (l.warm && l.colour ? `<div class="tabs" role="group" aria-label="Kind of light"><button type="button" data-act="pick:colour" aria-pressed="${mode === 'colour'}">Colour</button><button type="button" data-act="pick:white" aria-pressed="${mode === 'white'}">White</button></div>` : '');
 /** Text on top of a light's colour. */
 export const inkOn = (t) => (t?.h > 215 && t.h < 295 && t.s > 50 ? '#fff' : '#0b0b0b');
 
@@ -114,6 +121,10 @@ export function gestures(root, { act, range, hold }) {
     const s = Math.round(Math.round(v / d.step) * d.step * 100) / 100;
     return Math.min(d.max, Math.max(d.min, s));
   };
+  const onWheel = (e, d) => ({
+    h: Math.round((around(e, d) + 360) % 360),
+    s: Math.round(Math.min(100, (100 * Math.hypot(e.clientX - d.cx, e.clientY - d.cy)) / d.radius)),
+  });
   const around = (e, d) => (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) * 180) / Math.PI;
 
   root.addEventListener('pointerdown', (e) => {
@@ -122,14 +133,20 @@ export function gestures(root, { act, range, hold }) {
     if (!el || drag || e.button) return;
     if (el.dataset.mode === 'dial' && e.pointerType === 'touch' && !('fits' in document.documentElement.dataset) && !e.target.closest('.grip, dialog')) return;
     const r = el.getBoundingClientRect();
-    drag = { ...read(el), id: e.pointerId, x: e.clientX, cx: r.left + r.width / 2, cy: r.top + r.height / 2, moved: false, el };
+    drag = { ...read(el), id: e.pointerId, x: e.clientX, cx: r.left + r.width / 2, cy: r.top + r.height / 2, radius: r.width / 2, moved: false, el };
     drag.raw = drag.value;
     drag.last = around(e, drag);
-    if (drag.mode === 'dial') el.setPointerCapture(e.pointerId);
+    if (drag.mode === 'wheel') {
+      el.setPointerCapture(e.pointerId);
+      drag.moved = true;
+      drag.value = onWheel(e, drag);
+      range(drag.key, drag.value, false);
+    } else if (drag.mode === 'dial') el.setPointerCapture(e.pointerId);
     else press = setTimeout(() => { const { key } = drag; drag = null; swallow = true; hold(key); }, 500);
   });
   root.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
+    if (drag.mode === 'wheel') { drag.value = onWheel(e, drag); range(drag.key, drag.value, false); return; }
     let next;
     if (drag.mode === 'x') {
       const dx = e.clientX - drag.x;
@@ -176,6 +193,12 @@ export function gestures(root, { act, range, hold }) {
     const way = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
     if (!el || !way) return;
     e.preventDefault();
+    if (el.dataset.mode === 'wheel') {
+      const h = +el.dataset.h, s = +el.dataset.s;
+      const turn = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+      range(el.dataset.range, { h: turn ? (h + way * 5 + 360) % 360 : h, s: turn ? s : Math.min(100, Math.max(0, s + way * 5)) }, true);
+      return;
+    }
     const d = read(el);
     range(d.key, snap(d, d.value + way * d.step), true);
   });
