@@ -45,7 +45,8 @@ function useful(s) {
 }
 
 const PLAIN = ['unit_of_measurement', 'device_class', 'brightness', 'is_hue_group', 'temperature',
-  'current_temperature', 'min_temp', 'max_temp', 'target_temp_step', 'preset_mode', 'hvac_action'];
+  'current_temperature', 'min_temp', 'max_temp', 'target_temp_step', 'preset_mode', 'hvac_action',
+  'color_mode', 'color_temp_kelvin', 'min_color_temp_kelvin', 'max_color_temp_kelvin', 'rgb_color', 'hs_color'];
 const LISTS = ['hvac_modes', 'preset_modes', 'supported_color_modes'];
 
 function fromState(s) {

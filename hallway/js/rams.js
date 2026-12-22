@@ -1,6 +1,6 @@
-import { angle, chrome, cheapText, clock, deg, dialAttrs, esc, lightAttrs, lightState, money, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tintCss, tubCost, deg, dialAttrs, esc, lightAttrs, lightState, money, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
 
-// A faceplate: black knobs, hairlines, small lowercase labels. Orange only ever means "heating".
+// A faceplate: black knobs, hairlines, small lowercase labels. Light knobs glow in the colour of the light. Orange only ever means "heating".
 const low = (s) => esc(s.toLowerCase());
 function knob(d, label) {
   const span = d.max - d.min;
@@ -11,16 +11,16 @@ function knob(d, label) {
     marks.push(`<text x="${x}" y="${y}">${v}</text>`);
   }
   const [x1, y1] = polar(angle(d), 40), [x2, y2] = polar(angle(d), 56);
-  return `<div class="dial" ${dialAttrs(d, label)}><svg viewBox="-6 -4 212 196" aria-hidden="true"><g class="ticks">${ticks(Math.min(49, Math.round(span * 2) + 1), 73, 82)}</g>${marks.join('')}<circle class="cap" cx="100" cy="100" r="65"/><line class="hand" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/></svg></div>`;
+  return `<div class="dial" ${dialAttrs(d, label)}><svg viewBox="-6 -4 212 196" aria-hidden="true"><g class="ticks">${ticks(Math.min(49, Math.round(span * 2) + 1), 73, 82)}</g>${marks.join('')}<circle class="cap" cx="100" cy="100" r="65"/><line class="hand" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/></svg>${grip((100 * (+x2 + 6)) / 212, (100 * (+y2 + 4)) / 196)}</div>`;
 }
 const button = (t, label) => (t ? `<button type="button" class="push${t.on ? ' on' : ''}" aria-pressed="${t.on}" data-act="set:${t.key}:${t.on ? 'off' : 'on'}"${t.gone ? ' disabled' : ''}><i></i><span>${label}</span></button>` : '');
 const pads = (d, what) => (d ? `<div class="pads"><button ${stepAttrs(d, -d.step, `${what} cooler`)}><span>cooler</span><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M4 6H56L30 36Z"/></svg></button><button ${stepAttrs(d, d.step, `${what} warmer`)}><span>warmer</span><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M4 34H56L30 4Z"/></svg></button></div>` : '');
-const unitOf = (title, d, now, toggle) => `<section class="unit"><h2>${title}</h2>
-  <div class="read"><strong>${deg(d ? d.value : now)}</strong><span>${d ? `${deg(now)} now` : 'now'}</span></div>
+const unitOf = (title, { dial: d, now, status }, toggle, extra = '') => `<section class="unit"><h2>${title}</h2>
+  <div class="read"><strong>${deg(now)}</strong><span class="status${d?.turning ? ' turning' : ''}">${status || 'now'}</span>${extra ? `<span>${esc(extra)} to heat</span>` : ''}</div>
   ${d ? knob(d, `${title} temperature`) : ''}${toggle}${pads(d, title)}</section>`;
 const light = (l) => {
   const a = -135 + 2.7 * l.pct;
-  return `<button class="light${l.on ? ' on' : ''}" ${lightAttrs(l)}><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><line x1="50" y1="12" x2="50" y2="26" transform="rotate(${a.toFixed(1)} 50 50)"/></svg><span class="name">${low(l.name)}</span><span class="state">${lightState(l)}</span></button>`;
+  return `<button class="light${l.on ? ' on' : ''}" ${lightAttrs(l)}><svg viewBox="0 0 100 100" aria-hidden="true"${l.on ? ` style="--tint:${tintCss(l.tint)}"` : ''}><circle cx="50" cy="50" r="46"/><line x1="50" y1="12" x2="50" y2="26" transform="rotate(${a.toFixed(1)} 50 50)"/></svg><span class="name">${low(l.name)}</span><span class="state">${lightState(l)}</span></button>`;
 };
 
 const ROWS = 9;
@@ -32,9 +32,9 @@ export function rams(h, sel) {
   <header><h1>${clock(h.now)}</h1>${h.outdoor == null ? '' : `<p>${deg(h.outdoor)}<br>outside</p>`}
     <button type="button" class="alloff" data-act="alloff"${h.anyLight ? '' : ' disabled'}><i></i><span>all lights off</span></button>${chrome('Rams')}</header>
   <div class="units">
-    ${unitOf('main house', main.dial, main.now, button(main.boost, 'extra heating'))}
-    ${unitOf('small house', small.dial, small.now, button(small.boost, 'extra heating'))}
-    ${unitOf('hot tub', h.tub.dial, h.tub.now, button(h.tub.heat, 'heat up'))}
+    ${unitOf('main house', main, button(main.boost, 'extra heating'))}
+    ${unitOf('small house', small, button(small.boost, 'extra heating'))}
+    ${unitOf('hot tub', h.tub, button(h.tub.heat, 'heat up'), tubCost(e, sel))}
     <section class="unit power"><h2>electricity</h2>
       <div class="figures"><p><strong>${w}</strong><span>${wu} now</span></p><p><strong>${money(sel == null ? e.price ?? p.price : p.price)}</strong><span>${esc(e.unit)}${sel == null ? '' : ` at ${hh(sel)}`}</span></p></div>
       <div class="grille" role="group" aria-label="Electricity price through the day">${e.hours.map((x) => {

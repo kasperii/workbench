@@ -11,7 +11,7 @@
   window.calls = [];
   const el = document.createElement('hallway-panel');
   let states = Object.fromEntries([
-    st('light.hue_kitchen_1', 'on', { friendly_name: 'Kitchen <b>lamp</b>', brightness: 128, supported_color_modes: ['color_temp'] }),
+    st('light.hue_kitchen_1', 'on', { friendly_name: 'Kitchen <b>lamp</b>', brightness: 128, supported_color_modes: ['color_temp', 'xy'], color_mode: 'color_temp', color_temp_kelvin: 2700, min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500 }),
     st('light.hue_kitchen', 'on', { friendly_name: 'Kitchen', is_hue_group: true, brightness: 128 }),
     st('light.hue_bedroom_1', 'off', { friendly_name: 'Bed', supported_color_modes: ['brightness'] }),
     st('light.spa', 'unavailable', { friendly_name: 'Badtunna' }),
@@ -33,7 +33,7 @@
       if (window.refuse) throw { message: 'Not allowed' };
       const s = structuredClone(states[target.entity_id]);
       if (service === 'turn_off') { s.state = 'off'; delete s.attributes.brightness; }
-      if (service === 'turn_on') { s.state = 'on'; s.attributes.brightness = Math.round((data.brightness_pct ?? 100) * 2.55); }
+      if (service === 'turn_on') { s.state = 'on'; if (data.brightness_pct || !s.attributes.brightness) s.attributes.brightness = Math.round((data.brightness_pct ?? 100) * 2.55); }
       if (service === 'set_temperature') s.attributes.temperature = data.temperature;
       if (service === 'set_hvac_mode') s.state = data.hvac_mode;
       states = { ...states, [target.entity_id]: s };

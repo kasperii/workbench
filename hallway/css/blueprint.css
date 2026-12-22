@@ -39,7 +39,10 @@
 .blueprint .dial { position: relative; width: 11.25rem; aspect-ratio: 1; margin: -.25rem auto auto; border-radius: 50%; }
 .blueprint .ticks { stroke-width: 2; }
 .blueprint .dot { fill: currentColor; }
-.blueprint .read { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: .875rem; line-height: 1.25; }
+.blueprint .cost { position: absolute; right: 1.25rem; top: 1rem; }
+.blueprint .status { max-width: 7.75rem; margin: .25rem auto 0; }
+.blueprint .turning { font-weight: 600; font-size: 1.0625rem; }
+.blueprint .read { pointer-events: none; position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: .875rem; line-height: 1.25; }
 .blueprint .read.only { position: static; margin: auto; }
 .blueprint .read strong { font-weight: 400; font-size: 2.375rem; line-height: 1.1; letter-spacing: -.07em; }
 .blueprint .steps { position: absolute; left: 1rem; right: 1rem; bottom: 3.875rem; display: flex; justify-content: space-between; pointer-events: none; }

@@ -12,9 +12,11 @@ h1, h2, h3, p { margin: 0; font-weight: inherit; font-size: inherit; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }
-[data-mode=dial] { touch-action: none; cursor: grab; }
+[data-mode=dial] { position: relative; touch-action: pan-y; cursor: grab; }
+[data-fits] [data-mode=dial], .grip { touch-action: none; }
+.grip { position: absolute; width: 36%; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; }
 [data-mode=dial]:active { cursor: grabbing; }
-[data-mode=x] { touch-action: pan-y; }
+[data-mode=x] { touch-action: pan-y; -webkit-touch-callout: none; }
 :focus { outline: none; }
 :focus-visible { outline: .1875rem solid currentColor; outline-offset: .1875rem; }
 svg { display: block; overflow: visible; }
@@ -36,6 +38,9 @@ svg { display: block; overflow: visible; }
 #sheet .hint { font-size: .9em; margin-top: .5em; opacity: .8; }
 #sheet .error { margin-top: 1em; font-weight: 600; }
 #sheet .error:empty { display: none; }
+#sheet .swatch { display: inline-block; width: 1.25em; height: 1.25em; margin-right: .5em; border: 1px solid var(--line); border-radius: 50%; vertical-align: -.2em; }
+#sheet input[type=range] { appearance: none; -webkit-appearance: none; height: 3.25rem; margin-top: .5em; padding: 0 .25rem; border-radius: 1.625rem; background: var(--track); touch-action: none; }
+#sheet input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 2.75rem; height: 2.75rem; border: .1875rem solid #111; border-radius: 50%; background: #fff; }
 #sheet .row { display: flex; flex-wrap: wrap; gap: .75em; margin-top: 1.5em; }
 #sheet .row button { min-height: 2.75em; padding: 0 1.25em; border: 1px solid var(--line); }
 #sheet .row .primary { background: var(--ink); color: var(--sheet); }

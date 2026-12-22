@@ -62,10 +62,10 @@ Copy the folder again and clear the app's frontend cache (in the app: Settings, 
 
 What it expects from Home Assistant:
 
-- **Lights:** any `light` entity. Hue room groups are hidden at first if single lights exist.
+- **Lights:** any `light` entity. Tap to switch, drag sideways to dim, press and hold to choose warmth or colour. Hue room groups are hidden at first if single lights exist.
 - **Heating:** `climate` or `water_heater` entities. One dial moves all thermostats in a house by the same amount.
 - **Extra heating:** a `switch`, an `input_boolean`, or a `climate` entity with a `boost` preset. If the real thing is a script or something else, wrap it in a template switch.
-- **Hot tub:** a `climate` or `water_heater` for a temperature dial, or a plain `switch` for on and off only.
+- **Hot tub:** a `climate` or `water_heater` for a temperature dial, or a plain `switch` for on and off only. The cost per hour assumes 3 kW; change `TUB_KW` in `js/model.js`.
 - **Price:** a sensor with a unit such as `SEK/kWh`. The day's curve and the cheapest hours need `raw_today` and `raw_tomorrow` attributes, as the custom Nordpool integration has. Without them the curve fills in hour by hour.
 
 Font: Spline Sans Mono, SIL Open Font License (`fonts/OFL.txt`).

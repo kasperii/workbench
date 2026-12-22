@@ -1,7 +1,7 @@
 // A made-up home with the same interface as the real transports.
 const light = (id, name, area, floor, pct) => ({
   id: `light.${id}`, name, area, floor, state: pct ? 'on' : 'off',
-  a: { supported_color_modes: ['color_temp'], ...(pct ? { brightness: Math.round(pct * 2.55) } : {}) },
+  a: { supported_color_modes: ['color_temp', 'xy'], color_mode: 'color_temp', color_temp_kelvin: { kitchen: 4600, study: 6000, hall: 3200, landing: 2100 }[id] || 2700, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6500, ...(pct ? { brightness: Math.round(pct * 2.55) } : {}) },
 });
 const climate = (id, name, floor, now, target, min, max, on = true) => ({
   id: `climate.${id}`, name, area: '', floor, state: on ? 'heat' : 'off',
@@ -57,7 +57,11 @@ export class Demo {
     if (service === 'turn_off') { e.state = 'off'; delete e.a.brightness; }
     if (service === 'turn_on') {
       e.state = 'on';
-      if (id.startsWith('light.')) e.a.brightness = Math.round((data.brightness_pct ?? 100) * 2.55);
+      if (id.startsWith('light.')) {
+        if (data.brightness_pct || !e.a.brightness) e.a.brightness = Math.round((data.brightness_pct ?? 100) * 2.55);
+        if (data.color_temp_kelvin) Object.assign(e.a, { color_mode: 'color_temp', color_temp_kelvin: data.color_temp_kelvin });
+        if (data.hs_color) Object.assign(e.a, { color_mode: 'xy', hs_color: data.hs_color });
+      }
     }
     if (service === 'set_temperature') e.a.temperature = data.temperature;
     if (service === 'set_hvac_mode') e.state = data.hvac_mode;

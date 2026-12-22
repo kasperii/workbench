@@ -1,7 +1,7 @@
 import { HassPanel, host } from './hass.js';
 import { Demo } from './demo.js';
-import { HOUSES, ROLES, ZONES, build, fits, guess, hourOf, shift, switchCommand, wanted } from './model.js';
-import { clock, esc, gestures, patch } from './ui.js';
+import { HOUSES, ROLES, ZONES, build, fits, sameTint, guess, hourOf, shift, switchCommand, wanted } from './model.js';
+import { clock, esc, gestures, patch, tintCss } from './ui.js';
 import { panton } from './panton.js';
 import { blueprint } from './blueprint.js';
 import { rams } from './rams.js';
@@ -36,6 +36,8 @@ function draw() {
   for (const [k, p] of pending) if (p.until < now) pending.delete(k);
   home = build(entities, plan, pending, demo ? demoLog() : log, now);
   patch(app, STYLES[style](home, sel));
+  const page = document.scrollingElement;
+  document.documentElement.toggleAttribute('data-fits', page.scrollHeight <= page.clientHeight + 1);
 }
 
 let noticeTimer = 0;
@@ -76,6 +78,10 @@ function settle() {
   real.zones.forEach((z) => z.lights.forEach((l) => { known.set(l.key, l.real); if (l.real) lastPct.set(l.key, l.real); }));
   [...real.houses.map((h) => h.dial), real.tub.dial].forEach((d) => d && known.set(d.key, d.real));
   [...real.houses.map((h) => h.boost), real.tub.heat].forEach((t) => t && known.set(t.key, t.real));
+  for (const l of real.zones.flatMap((z) => z.lights)) {
+    const k = `tint:${l.id}`;
+    if (!timers.has(k) && sameTint(l.realTint, pending.get(k)?.value)) pending.delete(k);
+  }
   for (const k of pending.keys()) {
     const a = known.get(k), b = pending.get(k).value;
     if (!timers.has(k) && (a === b || (typeof a === 'number' && k.startsWith('light:') && Math.abs(a - b) <= 1 && a > 0 === b > 0))) pending.delete(k);
@@ -177,7 +183,33 @@ function act(name) {
     app.querySelector('[data-act=style]').focus({ preventScroll: true });
   } else if (what === 'setup') setup();
 }
-const hands = gestures(app, { act, range });
+// ---- colour of a light ------------------------------------------------------------------------
+
+function hold(key) {
+  if (sheet.open) return;
+  const l = allLights().find((x) => x.key === key);
+  if (!l.warm && !l.colour) return say(`${l.name} cannot change colour.`);
+  const [lo, hi] = l.kelvin;
+  const stops = [0, 0.25, 0.5, 0.75, 1].map((f) => tintCss({ k: lo + f * (hi - lo) })).join(', ');
+  show(`<form id="tint" data-light="${esc(l.id)}"><h1><i class="swatch" style="background:${tintCss(l.tint)}"></i>${esc(l.name)}</h1>
+    ${l.warm ? `<label>Warm to cool<input type="range" name="k" min="${lo}" max="${hi}" step="50" value="${l.tint?.k ?? 2700}" style="--track:linear-gradient(to right, ${stops})"></label>` : ''}
+    ${l.colour ? `<label>Colour<input type="range" name="h" min="0" max="359" step="1" value="${Math.round(l.tint?.h ?? 0)}" style="--track:linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red)"></label>` : ''}
+    <div class="row"><button type="button" data-do="close" class="primary">Done</button></div></form>`);
+}
+sheet.addEventListener('input', (e) => {
+  const form = e.target.closest('#tint');
+  if (!form) return;
+  const id = form.dataset.light, v = Number(e.target.value);
+  const tint = e.target.name === 'k' ? { k: v } : { h: v, s: 100 };
+  form.querySelector('.swatch').style.background = tintCss(tint);
+  ask(`tint:${id}`, tint, () => [{ action: 'light.turn_on', id, data: tint.k ? { color_temp_kelvin: tint.k } : { hs_color: [tint.h, tint.s] } }], 200);
+});
+// A tap outside closes it, but only a tap that also began outside: not the end of the long press.
+let outside = false;
+sheet.addEventListener('pointerdown', (e) => { outside = e.target === sheet && Boolean(sheet.querySelector('#tint')); });
+sheet.addEventListener('click', (e) => { if (outside && e.target === sheet) sheet.close(); });
+
+const hands = gestures(app, { act, range, hold });
 
 // ---- settings ----------------------------------------------------------------------------------
 
