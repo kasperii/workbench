@@ -1,4 +1,4 @@
-import { angle, chrome, cheapText, clock, grip, tubCost, deg, dialAttrs, esc, lightAttrs, inkOn, lightState, money, pickDials, picked, polar, stepAttrs, ticks, tintCss, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tubCost, warmth, wheel, deg, dialAttrs, esc, lightAttrs, inkOn, lightState, money, pickTabs, picked, polar, stepAttrs, ticks, tintCss, watts, hh } from './ui.js';
 
 // Blocks of flat colour. Lights are concentric circles: the inner disc grows with brightness.
 const dial = (d, label) => {
@@ -21,7 +21,7 @@ export function panton(h, sel) {
   const top = Math.max(0.01, ...e.hours.map((x) => x.price ?? 0));
   return `<div class="panton">
   <header class="block white"><h1>${clock(h.now)}</h1>
-    ${h.outdoor == null ? '' : `<p><b>${deg(h.outdoor)}</b> outside</p>`}
+    ${h.outdoor == null ? '' : `<p><b>${deg(h.outdoor)}</b><span> outside</span></p>`}
     <button type="button" class="alloff" data-act="alloff"${h.anyLight ? '' : ' disabled'}>All lights off</button>${chrome('Panton')}</header>
   <div class="col">
     <section class="block mint grow"><h2>Main house</h2>
@@ -53,8 +53,10 @@ export function panton(h, sel) {
 }
 
 /** A block in the light's own colour, with the same round dials. */
-export const pantonPick = (l) => `<div class="picker" style="--c:${tintCss(l.tint)};--on:${inkOn(l.tint)}"><h1>${esc(l.name)}</h1>
-  <div class="dials">${pickDials(l).map(({ d, label, text, arc }) => {
-    const [x, y] = polar(angle(d), 72);
-    return `<div><div class="dial" style="background:${arc}" ${dialAttrs(d, label)}><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="knob" cx="${x}" cy="${y}" r="22"/></svg></div><h2>${label}</h2><p>${text}</p></div>`;
-  }).join('')}</div><button type="button" class="done" data-do="close">Done</button></div>`;
+export const pantonPick = (l, mode) => {
+  const { d, text, arc } = warmth(l);
+  const [x, y] = polar(angle(d), 72);
+  return `<div class="picker" style="--c:${tintCss(l.tint)};--on:${inkOn(l.tint)}"><h1>${esc(l.name)}</h1>${pickTabs(l, mode)}
+  ${mode === 'colour' ? wheel(l) : `<div class="dial" style="background:${arc}" ${dialAttrs(d, 'Warmth')}><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="knob" cx="${x}" cy="${y}" r="22"/></svg></div><p>${text}</p>`}
+  <button type="button" class="done" data-do="close">Done</button></div>`;
+};

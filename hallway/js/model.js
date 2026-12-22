@@ -102,7 +102,7 @@ function tintOf(e) {
   if (COLOUR.includes(e.a.color_mode) && e.a.hs_color) return { h: e.a.hs_color[0], s: e.a.hs_color[1] };
   return e.a.color_temp_kelvin ? { k: e.a.color_temp_kelvin } : null;
 }
-export const sameTint = (a, b) => Boolean(a && b && (a.k ? b.k && Math.abs(a.k - b.k) < 80 : b.h != null && Math.abs(a.h - b.h) < 5));
+export const sameTint = (a, b) => Boolean(a && b && (a.k ? b.k && Math.abs(a.k - b.k) < 80 : b.h != null && Math.abs(a.h - b.h) < 5 && Math.abs(a.s - b.s) < 5));
 
 /** What the heating is doing about the difference between the room and the dial. */
 function status(now, d, on) {

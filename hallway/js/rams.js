@@ -1,4 +1,4 @@
-import { angle, chrome, cheapText, clock, grip, tintCss, tubCost, deg, dialAttrs, esc, lightAttrs, lightState, money, pickDials, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tintCss, tubCost, warmth, wheel, deg, dialAttrs, esc, lightAttrs, lightState, money, pickTabs, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
 
 // A faceplate: black knobs, hairlines, small lowercase labels. Light knobs glow in the colour of the light. Orange only ever means "heating".
 const low = (s) => esc(s.toLowerCase());
@@ -29,8 +29,9 @@ export function rams(h, sel) {
   const e = h.energy, p = picked(e, sel), [w, wu] = watts(e.watts);
   const top = Math.max(0.01, ...e.hours.map((x) => x.price ?? 0));
   return `<div class="rams">
-  <header><h1>${clock(h.now)}</h1>${h.outdoor == null ? '' : `<p>${deg(h.outdoor)}<br>outside</p>`}
+  <header><h1>${clock(h.now)}</h1>${h.outdoor == null ? '' : `<p>${deg(h.outdoor)}<span> outside</span></p>`}
     <button type="button" class="alloff" data-act="alloff"${h.anyLight ? '' : ' disabled'}><i></i><span>all lights off</span></button>${chrome('Rams')}</header>
+  <div class="banks">${h.zones.map((z) => `<section class="bank" style="--n:${Math.max(2, z.lights.length)}"><h2>${low(z.name)}</h2><div class="lights">${z.lights.map(light).join('') || '<p>no lights here yet</p>'}</div></section>`).join('')}</div>
   <div class="units">
     ${unitOf('main house', main, button(main.boost, 'extra heating'))}
     ${unitOf('small house', small, button(small.boost, 'extra heating'))}
@@ -43,13 +44,14 @@ export function rams(h, sel) {
   }).join('')}</div>
       <div class="hours"><span>00</span><span>06</span><span>12</span><span>18</span></div>
       <p class="foot">${[e.kwh == null ? '' : `${e.kwh.toFixed(1)} kWh today`, cheapText(e).toLowerCase()].filter(Boolean).join('<br>')}</p></section>
-  </div>
-  <div class="banks">${h.zones.map((z) => `<section class="bank" style="--n:${Math.max(2, z.lights.length)}"><h2>${low(z.name)}</h2><div class="lights">${z.lights.map(light).join('') || '<p>no lights here yet</p>'}</div></section>`).join('')}</div></div>`;
+  </div></div>`;
 }
 
 /** The same black knob, with the scale printed in the colours it chooses between. */
-export const ramsPick = (l) => `<div class="picker"><h1>${low(l.name)}</h1>
-  <div class="dials">${pickDials(l).map(({ d, label, text, ends, arc }) => {
-    const [x1, y1] = polar(angle(d), 38), [x2, y2] = polar(angle(d), 54);
-    return `<div><h2>${label.toLowerCase()}</h2><div class="dial" ${dialAttrs(d, label)}><span class="arc" style="background:${arc}"></span><svg viewBox="0 0 200 200" aria-hidden="true"><g class="ticks">${ticks(25, 74, 82)}</g><circle class="cap" cx="100" cy="100" r="65"/><line class="hand" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/></svg></div><p class="ends"><span>${ends[0]}</span><span>${text}</span><span>${ends[1]}</span></p></div>`;
-  }).join('')}</div><button type="button" class="done" data-do="close">done</button></div>`;
+export const ramsPick = (l, mode) => {
+  const { d, text, arc } = warmth(l);
+  const [x1, y1] = polar(angle(d), 38), [x2, y2] = polar(angle(d), 54);
+  return `<div class="picker"><h1>${low(l.name)}</h1>${pickTabs(l, mode)}
+  ${mode === 'colour' ? wheel(l) : `<div class="dial" ${dialAttrs(d, 'Warmth')}><span class="arc" style="background:${arc}"></span><svg viewBox="0 0 200 200" aria-hidden="true"><g class="ticks">${ticks(25, 74, 82)}</g><circle class="cap" cx="100" cy="100" r="65"/><line class="hand" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/></svg></div><p class="ends"><span>warm</span><span>${text}</span><span>cool</span></p>`}
+  <button type="button" class="done" data-do="close">done</button></div>`;
+};

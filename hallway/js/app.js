@@ -22,6 +22,7 @@ const asked = location.hash.slice(1); // #rams opens in that design
 let style = STYLES[asked] ? asked : store.get('style', 'panton');
 if (!STYLES[style]) style = 'panton';
 let picking = ''; // the light whose colour is being chosen
+let pickMode = 'white';
 let transport = null, plan = null, entities = [], home = null;
 let log = store.get('log', {});
 let sel = null, selTimer = 0, seen = 0, polling = false, revision = 0;
@@ -40,7 +41,7 @@ function draw() {
   patch(app, STYLES[style](home, sel));
   if (picking) {
     const l = allLights().find((x) => x.key === picking);
-    if (l) patch(sheet, PICKERS[style](l)); else sheet.close();
+    if (l) patch(sheet, PICKERS[style](l, pickMode)); else sheet.close();
   }
   const page = document.scrollingElement;
   document.documentElement.toggleAttribute('data-fits', page.scrollHeight <= page.clientHeight + 1);
@@ -196,16 +197,18 @@ function hold(key) {
   const l = allLights().find((x) => x.key === key);
   if (!l.warm && !l.colour) return say(`${l.name} cannot change colour.`);
   picking = key;
+  pickMode = l.colour ? 'colour' : 'white';
   sheet.dataset.kind = 'colour';
   sheet.replaceChildren();
   draw();
   sheet.showModal();
 }
 gestures(sheet, {
-  act() {}, hold() {},
+  act(name) { if (name.startsWith('pick:')) { pickMode = name.slice(5); draw(); } },
+  hold() {},
   range(key, value) {
     const i = key.indexOf(':'), id = key.slice(i + 1);
-    const tint = key.slice(0, i) === 'warm' ? { k: value } : { h: value, s: 100 };
+    const tint = key.slice(0, i) === 'warm' ? { k: value } : value;
     ask(`tint:${id}`, tint, () => [{ action: 'light.turn_on', id, data: tint.k ? { color_temp_kelvin: tint.k } : { hs_color: [tint.h, tint.s] } }], 200);
   },
 });
