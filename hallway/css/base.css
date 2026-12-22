@@ -1,0 +1,43 @@
+/* One rem is sized so the whole panel fits a landscape tablet without scrolling. */
+html { font-size: 16px; --bg: #000; --ink: #0b0b0b; --sheet: #fff; --line: #0b0b0b; --accent: #0b0b0b; --font: "Helvetica Neue", Helvetica, "Nimbus Sans", Arial, sans-serif; }
+@media (min-width: 700px) { html { font-size: calc(100vw / 820 * 16); } }
+@media (min-width: 900px) and (orientation: landscape) { html { font-size: min(calc(100vw / 1180 * 16), calc(100dvh / 820 * 16)); } }
+html[data-style=blueprint] { --bg: #edf0e6; --ink: #20231f; --sheet: #edf0e6; --line: #20231f; --accent: #20231f; --font: "Spline Sans Mono", ui-monospace, Menlo, monospace; }
+html[data-style=rams] { --bg: #fbfbf9; --ink: #111; --sheet: #fbfbf9; --line: #8d8d89; --accent: #111; }
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+#app { min-height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); user-select: none; -webkit-user-select: none; }
+h1, h2, h3, p { margin: 0; font-weight: inherit; font-size: inherit; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+[data-mode=dial] { touch-action: none; cursor: grab; }
+[data-mode=dial]:active { cursor: grabbing; }
+[data-mode=x] { touch-action: pan-y; }
+:focus { outline: none; }
+:focus-visible { outline: .1875rem solid currentColor; outline-offset: .1875rem; }
+svg { display: block; overflow: visible; }
+.chrome { display: flex; }
+
+#notice { position: fixed; left: 50%; bottom: 1.25rem; translate: -50% 0; max-width: min(40rem, 92vw); background: var(--ink); color: var(--sheet); padding: .75rem 1.25rem; font-size: 1rem; line-height: 1.35; z-index: 10; }
+#notice[hidden] { display: none; }
+
+#sheet { width: min(40rem, 94vw); max-height: 92dvh; padding: 2rem; border: 1px solid var(--line); background: var(--sheet); color: var(--ink); overflow: auto; font-size: max(1rem, 16px); line-height: 1.45; }
+#sheet::backdrop { background: rgb(0 0 0 / .5); }
+#sheet h1 { font-size: 1.75em; line-height: 1.15; margin-bottom: .5em; }
+#sheet h2 { font-size: 1.25em; margin: 1.75em 0 .25em; }
+#sheet label { display: block; margin-top: 1em; }
+#sheet input, #sheet select { display: block; width: 100%; height: 2.75em; margin-top: .25em; padding: 0 .75em; background: transparent; border: 1px solid var(--line); border-radius: 0; }
+#sheet .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; align-items: center; margin: 0; padding: .5em 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+#sheet .pick span { min-width: 0; overflow-wrap: anywhere; }
+#sheet .pick small { display: block; font-size: .8em; opacity: .7; }
+#sheet .pick select { margin: 0; }
+#sheet .hint { font-size: .9em; margin-top: .5em; opacity: .8; }
+#sheet .error { margin-top: 1em; font-weight: 600; }
+#sheet .error:empty { display: none; }
+#sheet .row { display: flex; flex-wrap: wrap; gap: .75em; margin-top: 1.5em; }
+#sheet .row button { min-height: 2.75em; padding: 0 1.25em; border: 1px solid var(--line); }
+#sheet .row .primary { background: var(--ink); color: var(--sheet); }
+#sheet .sticky { position: sticky; bottom: -2rem; margin-bottom: -2rem; padding: 1em 0 2rem; background: var(--sheet); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

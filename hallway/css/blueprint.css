@@ -1,0 +1,81 @@
+@font-face { font-family: "Spline Sans Mono"; src: url("../fonts/spline-sans-mono.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+.blueprint { min-height: 100dvh; padding: 1.5rem 2rem; display: grid; gap: 1.25rem; font-size: .9375rem; line-height: 1.35; letter-spacing: -.02em; }
+.blueprint svg { fill: none; stroke: currentColor; stroke-width: 1; }
+.blueprint svg * { vector-effect: non-scaling-stroke; }
+.blueprint svg text { fill: currentColor; stroke: none; font-size: 12px; }
+
+.blueprint header { display: flex; align-items: center; gap: 1.5rem; padding-bottom: .875rem; border-bottom: 1px solid; }
+.blueprint h1 { font-size: 3.25rem; line-height: 1; letter-spacing: -.06em; }
+.blueprint .alloff { margin-left: auto; }
+.blueprint .alloff, .blueprint .chrome button { height: 2.75rem; padding: 0 1.125rem; border: 1px solid; border-radius: 1.375rem; }
+.blueprint .alloff:disabled { opacity: .55; }
+.blueprint .chrome { gap: .5rem; }
+
+/* The drawing: all buildings stand on one ground line. */
+.blueprint .section { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1.5rem 2.5rem; padding: 0 1rem; border-bottom: 2px solid; }
+.blueprint .house { flex: var(--n) 1 0; min-width: min(100%, calc(var(--n) * 5.25rem)); }
+.blueprint .roof { width: calc(100% + 1.5rem); margin: 0 -.75rem; height: 3.75rem; }
+.blueprint .small .roof { height: 3rem; }
+.blueprint .floor { display: flex; border: 1px solid; border-bottom: 0; }
+.blueprint .floor > p { padding: 1rem; }
+.blueprint .room { flex: 1 1 0; min-width: 0; padding: 0 .25rem .5rem; display: flex; flex-direction: column; align-items: center; text-align: center; border-left: 1px solid; }
+.blueprint .room:first-child { border-left: 0; }
+.blueprint .room svg { width: 100%; max-width: 6.5rem; height: 5.25rem; }
+@media (min-width: 900px) and (orientation: landscape) { .blueprint .room svg { height: 6.25rem; max-width: 7.5rem; } }
+.blueprint .room .name { font-weight: 600; font-size: .875rem; line-height: 1.15; margin-top: .125rem; overflow-wrap: anywhere; }
+.blueprint .room .state { font-size: .875rem; }
+.blueprint .on .bulb { fill: currentColor; }
+.blueprint .room:disabled svg { stroke-dasharray: 3 3; }
+.blueprint .room:focus-visible { outline-offset: -.25rem; }
+.blueprint .tub .floor { border-width: 1px 0 0; }
+.blueprint .tub .room { border-color: transparent; }
+.blueprint .basin { width: 100%; max-width: 13rem; margin: .25rem auto 0; }
+.blueprint .steam { opacity: 0; transition: opacity .4s; }
+.blueprint .hot .steam { opacity: 1; }
+
+.blueprint .cards { display: grid; gap: 1rem; }
+.blueprint .card { position: relative; border: 1px solid; border-radius: 1.75rem; padding: 1rem 1.25rem; display: flex; flex-direction: column; min-width: 0; }
+.blueprint .card h2 { font-weight: 600; font-size: 1.0625rem; }
+.blueprint .dial { position: relative; width: 11.25rem; aspect-ratio: 1; margin: -.25rem auto auto; border-radius: 50%; }
+.blueprint .ticks { stroke-width: 2; }
+.blueprint .dot { fill: currentColor; }
+.blueprint .read { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: .875rem; line-height: 1.25; }
+.blueprint .read.only { position: static; margin: auto; }
+.blueprint .read strong { font-weight: 400; font-size: 2.375rem; line-height: 1.1; letter-spacing: -.07em; }
+.blueprint .steps { position: absolute; left: 1rem; right: 1rem; bottom: 3.875rem; display: flex; justify-content: space-between; pointer-events: none; }
+.blueprint .steps button { pointer-events: auto; width: 2.75rem; height: 2.75rem; border: 1px solid; border-radius: 50%; background: var(--bg); font-size: 1.375rem; line-height: 1; }
+.blueprint .steps button:active { background: var(--ink); color: var(--bg); }
+.blueprint .steps button:disabled { opacity: .4; }
+.blueprint .switch { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; margin: .5rem 0 -.375rem; padding-top: .375rem; border-top: 1px solid; }
+.blueprint .switch i { position: relative; width: 4rem; height: 1.75rem; border: 1px solid; border-radius: 1rem; font-style: normal; }
+.blueprint .switch i::after { content: ""; position: absolute; top: .1875rem; left: .1875rem; width: 1.25rem; height: 1.25rem; border: 1px solid; border-radius: 50%; transition: transform .2s ease-out; }
+.blueprint .switch b { position: absolute; right: .5rem; top: .1875rem; font-weight: 400; font-size: .875rem; line-height: 1.25rem; }
+.blueprint .switch[aria-checked=true] i { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.blueprint .switch[aria-checked=true] i::after { transform: translateX(2.25rem); background: var(--bg); }
+.blueprint .switch[aria-checked=true] b { right: auto; left: .5rem; }
+.blueprint .switch:disabled { opacity: .45; }
+
+.blueprint .figures { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.blueprint .figures strong { font-weight: 400; font-size: 2.125rem; line-height: 1.25; letter-spacing: -.07em; }
+.blueprint .chart { width: 100%; margin: auto 0; }
+.blueprint .grid { opacity: .3; }
+.blueprint .price { stroke-width: 2; }
+.blueprint .mark { fill: currentColor; fill-opacity: .18; stroke: none; }
+.blueprint .hit { fill: transparent; stroke: none; cursor: pointer; }
+.blueprint .empty { margin: auto 0; }
+.blueprint .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+
+@media (min-width: 700px) { .blueprint .cards { grid-template-columns: repeat(3, 1fr); } .blueprint .power { grid-column: 1 / -1; } }
+@media (min-width: 900px) and (orientation: landscape) {
+  .blueprint { height: 100dvh; min-height: 0; grid-template-rows: auto 1fr auto; }
+  .blueprint .section { flex-wrap: nowrap; }
+  .blueprint .house { min-width: 0; }
+  .blueprint .cards { grid-template-columns: repeat(3, 1fr) 1.45fr; height: 17.5rem; }
+  .blueprint .power { grid-column: auto; }
+}
+@media (max-width: 699px) {
+  .blueprint { padding: 1.25rem 1rem; }
+  .blueprint header { flex-wrap: wrap; gap: .75rem 1.25rem; }
+  .blueprint .alloff { margin-left: 0; }
+  .blueprint .section { padding: 0 .75rem; }
+}
