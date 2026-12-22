@@ -1,4 +1,4 @@
-import { angle, chrome, cheapText, clock, grip, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, inkOn, lightName, lightState, minus, money, pickTabs, picked, plus, polar, stepAttrs, ticks, tintCss, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, inkOn, lightName, lightState, minus, modes, money, noteLine, pickTabs, picked, plus, polar, reading, stepAttrs, ticks, tintCss, watts, hh } from './ui.js';
 
 // Blocks of flat colour. Lights are concentric circles: the inner disc grows with brightness
 // and has the colour of the light.
@@ -8,7 +8,7 @@ const dial = (d, label) => {
 };
 const light = (l) => `<button class="light${l.on ? ' on' : ''}" ${lightAttrs(l)}><span class="ring"><i style="transform:scale(${l.on ? (0.3 + 0.0058 * l.pct).toFixed(3) : 0});background:${tintCss(l.tint)}"></i></span>${lightName(l)}<span class="state">${lightState(l)}</span></button>`;
 const lights = (z) => zoneArea(z, `<div class="lights">${z.lights.map(light).join('') || '<p>No lights here yet. Add them in Settings.</p>'}</div>`, light);
-const onoff = (t, label) => (t ? `<div class="onoff" role="group" aria-label="${label}">
+const onoff = (t, label) => (t?.modes ? modes(t, label).replace('class="modes"', 'class="onoff modes"') : t ? `<div class="onoff" role="group" aria-label="${esc(label)}">
   <button type="button" data-act="set:${t.key}:on" aria-pressed="${t.on}"${t.gone ? ' disabled' : ''}>On</button>
   <button type="button" data-act="set:${t.key}:off" aria-pressed="${!t.on}"${t.gone ? ' disabled' : ''}>Off</button></div>` : '');
 const steps = (d, what) => (d ? `<div class="steps"><button ${stepAttrs(d, -d.step, `${what} cooler`)}>${minus}</button><button ${stepAttrs(d, d.step, `${what} warmer`)}>${plus}</button></div>` : '');
@@ -20,20 +20,29 @@ const bubbles = (t) => {
   return `<div class="bubbles" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i style="left:${(6 + i * 61.8) % 90 + 4}%;--size:${(0.3125 + ((i * 7) % 5) * 0.09).toFixed(3)}rem;--rise:${7 + ((i * 5) % 7)}s;--wait:-${(i * 3.7) % 13}s"></i>`).join('')}</div>`;
 };
 
-const sub = (x) => `<p class="sub${x.dial?.turning ? ' turning' : ''}">${x.status || 'now'}</p>`;
+const sub = (x) => `<p class="sub${x.dial?.turning ? ' turning' : ''}">${x.status}</p>`;
+
+/** A small house: one across the column, or two narrow ones side by side. */
+const cottage = (x, z, colour) => `<section class="block ${colour} grow">${zoneTitle({ ...z, name: x.name })}
+      <div class="pair"><div><p class="huge">${reading(x.now)}</p>
+        ${sub(x)}${steps(x.dial, x.name)}</div>
+        ${x.boost ? `<div class="extra"><h3>Extra heating</h3>${onoff(x.boost, `Extra heating, ${x.name}`)}</div>` : ''}</div>
+      ${z.lights.length ? lights(z) : ''}</section>`;
 
 export function panton(h, sel) {
-  const [main, small] = h.houses;
-  const [ground, up, cottage, spa] = h.zones;
+  const [main, ...rest] = h.houses;
+  const small = rest.filter((x) => x.shown);
+  const zone = (id) => h.zones.find((z) => z.id === id);
+  const ground = zone('ground'), up = zone('up'), spa = zone('spa');
   const e = h.energy, p = picked(e, sel), [w, wu] = watts(e.watts);
   const top = Math.max(0.01, ...e.hours.map((x) => x.price ?? 0));
   return `<div class="panton">
   <header class="block white"><h1>${clock(h.now)}</h1>
-    ${h.outdoor == null ? '' : `<p><b>${deg(h.outdoor)}</b><span> outside</span></p>`}
+    ${h.outdoor == null ? '' : `<p><b>${deg(h.outdoor)}</b><span> outside</span></p>`}${noteLine(h)}
     <button type="button" class="alloff" data-act="alloff"${h.anyLight ? '' : ' disabled'}>All lights off</button>${chrome('Panton')}</header>
   <div class="col">
-    <section class="block mint grow"><h2>Main house</h2>
-      <p class="huge">${deg(main.now)}</p>
+    <section class="block mint grow"><h2>${esc(main.name)}</h2>
+      <p class="huge">${reading(main.now)}</p>
       <div class="set">${sub(main)}${steps(main.dial, 'Main house')}</div>
       ${main.dial ? dial(main.dial, 'Main house temperature') : ''}</section>
     ${main.boost ? `<section class="block brown"><h2>Extra heating</h2>${onoff(main.boost, 'Extra heating, main house')}</section>` : ''}
@@ -47,16 +56,12 @@ export function panton(h, sel) {
       <p class="foot"><span>${e.kwh == null ? '' : `${e.kwh.toFixed(1)} kWh today`}</span><span>${cheapText(e)}</span></p></section>
   </div>
   <div class="col">
-    <section class="block orange grow">${zoneTitle(cottage)}
-      <div class="pair"><div><p class="huge">${deg(small.now)}</p>
-        ${sub(small)}${steps(small.dial, 'Small house')}</div>
-        ${small.boost ? `<div class="extra"><h3>Extra heating</h3>${onoff(small.boost, 'Extra heating, small house')}</div>` : ''}</div>
-      ${lights(cottage)}</section>
-    <section class="block blue flip grow">${bubbles(h.tub.now)}${zoneTitle(spa, 'Hot tub')}
-      <div class="pair"><div><p class="huge">${deg(h.tub.now)}</p>
-        ${sub(h.tub)}${steps(h.tub.dial, 'Hot tub')}</div>
-        ${h.tub.heat ? `<div class="extra"><h3>Heat up</h3>${onoff(h.tub.heat, 'Hot tub heating')}${tubCost(e, sel) ? `<p class="cost">${esc(tubCost(e, sel))} to heat</p>` : ''}</div>` : ''}</div>
-      ${lights(spa)}</section>
+    ${small.length ? `<div class="cottages${small.length > 1 ? ' two' : ''}">${small.map((x, i) => cottage(x, zone(x.id), i ? 'lilac' : 'orange')).join('')}</div>` : ''}
+    <section class="block blue flip grow">${bubbles(h.tub.now)}${zoneTitle(spa, esc(h.tub.name))}
+      <div class="pair"><div><p class="huge">${reading(h.tub.now)}</p>
+        ${sub(h.tub)}${steps(h.tub.dial, h.tub.name)}</div>
+        ${h.tub.heat ? `<div class="extra">${h.tub.heat.modes ? '' : '<h3>Heat up</h3>'}${onoff(h.tub.heat, 'Hot tub heating')}${tubCost(e, sel) ? `<p class="cost">${esc(tubCost(e, sel))} to heat</p>` : ''}</div>` : ''}</div>
+      ${spa.lights.length ? lights(spa) : ''}</section>
   </div></div>`;
 }
 

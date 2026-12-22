@@ -126,3 +126,26 @@
 .blueprint .zone svg { stroke: none; fill: currentColor; }
 [data-fits] .blueprint .up .list { top: 34.8%; }
 :root:not([data-fits]) .blueprint .up:has(.open) > h2 { position: static; }
+
+/* A second small house: its plan stands in the space beside the loft, and the cards get narrower. */
+.blueprint .small2 .sheet { aspect-ratio: 600 / 280; }
+.blueprint .small2 { width: 62%; }
+.blueprint .modes { display: grid; grid-auto-flow: column; grid-auto-columns: auto; margin: .5rem 0 -.375rem; border-top: 1px solid; }
+.blueprint .modes button { min-height: 2.75rem; }
+.blueprint .modes button[aria-pressed=true] { font-weight: 600; text-decoration: underline; text-underline-offset: .375rem; text-decoration-thickness: .125rem; }
+.blueprint .modes button:disabled { opacity: .45; }
+@media (min-width: 900px) and (orientation: landscape) {
+  .blueprint .small2 { grid-area: 1 / 2; width: 50%; z-index: 2; margin-bottom: .75rem; }
+  .blueprint .small2 .lamp { width: 2rem; height: 2rem; }
+  .blueprint.five .cards { grid-template-columns: repeat(4, 1fr) 1.5fr; gap: .75rem; }
+  .blueprint.five .card { padding-inline: .875rem; }
+  .blueprint.five .dial { width: 10.5rem; margin-top: .25rem; }
+  .blueprint.five .read { font-size: .8125rem; }
+  .blueprint.five .steps { inset-inline: .625rem; }
+  .blueprint.five :is(.switch, .modes) { font-size: .8125rem; }
+  .blueprint.five .switch i { width: 3.75rem; }
+  .blueprint.five .switch b { font-size: .8125rem; }
+  .blueprint.five .switch[aria-checked=false] b { right: .375rem; }
+  .blueprint.five .switch[aria-checked=true] i::after { transform: translateX(2rem); }
+  .blueprint.five .cost { right: .875rem; font-size: .8125rem; }
+}

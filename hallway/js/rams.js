@@ -1,4 +1,4 @@
-import { angle, chrome, cheapText, clock, grip, tintCss, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, lightName, lightState, money, pickTabs, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tintCss, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, lightName, lightState, modes, money, noteLine, pickTabs, picked, polar, reading, stepAttrs, ticks, watts, hh } from './ui.js';
 
 // A faceplate: black knobs, hairlines, small lowercase labels. Light knobs glow in the colour of the light. Orange only ever means "heating".
 const low = (s) => esc(s.toLowerCase());
@@ -8,15 +8,15 @@ function knob(d, label) {
   const marks = [];
   for (let v = Math.ceil(d.min / every) * every; v <= d.max; v += every) {
     const [x, y] = polar(angle({ ...d, value: v }), 95);
-    marks.push(`<text x="${x}" y="${y}">${v}</text>`);
+    marks.push(`<text x="${x}" y="${y}">${d.offset && v > 0 ? `+${v}` : String(v).replace('-', '−')}</text>`);
   }
   const [x1, y1] = polar(angle(d), 40), [x2, y2] = polar(angle(d), 56);
   return `<div class="dial" ${dialAttrs(d, label)}><svg viewBox="-6 -4 212 196" aria-hidden="true"><g class="ticks">${ticks(Math.min(49, Math.round(span * 2) + 1), 73, 82)}</g>${marks.join('')}<circle class="cap" cx="100" cy="100" r="65"/><line class="hand" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/></svg>${grip((100 * (+x2 + 6)) / 212, (100 * (+y2 + 4)) / 196)}</div>`;
 }
-const button = (t, label) => (t ? `<button type="button" class="push${t.on ? ' on' : ''}" aria-pressed="${t.on}" data-act="set:${t.key}:${t.on ? 'off' : 'on'}"${t.gone ? ' disabled' : ''}><i></i><span>${label}</span></button>` : '');
+const button = (t, label) => (t?.modes ? modes(t, label, (m) => `<i></i><span>${low(m.label)}</span>`) : t ? `<button type="button" class="push${t.on ? ' on' : ''}" aria-pressed="${t.on}" data-act="set:${t.key}:${t.on ? 'off' : 'on'}"${t.gone ? ' disabled' : ''}><i></i><span>${label}</span></button>` : '');
 const pads = (d, what) => (d ? `<div class="pads"><button ${stepAttrs(d, -d.step, `${what} cooler`)}><span>cooler</span><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M4 6H56L30 36Z"/></svg></button><button ${stepAttrs(d, d.step, `${what} warmer`)}><span>warmer</span><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M4 34H56L30 4Z"/></svg></button></div>` : '');
-const unitOf = (title, { dial: d, now, status }, toggle, extra = '') => `<section class="unit"><h2>${title}</h2>
-  <div class="read"><strong>${deg(now)}</strong><span class="status${d?.turning ? ' turning' : ''}">${status || 'now'}</span>${extra ? `<span>${esc(extra)} to heat</span>` : ''}</div>
+const unitOf = (title, { dial: d, now, status }, toggle, extra = '') => `<section class="unit"><h2>${low(title)}</h2>
+  <div class="read"><strong>${reading(now)}</strong><span class="status${d?.turning ? ' turning' : ''}">${status}</span>${extra ? `<span>${esc(extra)} to heat</span>` : ''}</div>
   ${d ? knob(d, `${title} temperature`) : ''}${toggle}${pads(d, title)}</section>`;
 const light = (l) => {
   const a = -135 + 2.7 * l.pct;
@@ -25,17 +25,19 @@ const light = (l) => {
 
 const ROWS = 9;
 export function rams(h, sel) {
-  const [main, small] = h.houses;
+  const [main, ...rest] = h.houses;
+  const small = rest.filter((x) => x.shown);
+  const lit = h.zones.filter((z) => z.lights.length);
   const e = h.energy, p = picked(e, sel), [w, wu] = watts(e.watts);
   const top = Math.max(0.01, ...e.hours.map((x) => x.price ?? 0));
-  return `<div class="rams">
-  <header><h1>${clock(h.now)}</h1>${h.outdoor == null ? '' : `<p>${deg(h.outdoor)}<span> outside</span></p>`}
+  return `<div class="rams${small.length > 1 ? ' five' : ''}">
+  <header><h1>${clock(h.now)}</h1>${h.outdoor == null ? '' : `<p>${deg(h.outdoor)}<span> outside</span></p>`}${noteLine(h)}
     <button type="button" class="alloff" data-act="alloff"${h.anyLight ? '' : ' disabled'}><i></i><span>all lights off</span></button>${chrome('Rams')}</header>
-  <div class="banks">${h.zones.map((z) => `<section class="bank" style="--n:${Math.max(2, z.lights.length)}">${zoneTitle(z, low(z.name))}${zoneArea(z, `<div class="lights">${z.lights.map(light).join('') || '<p>no lights here yet</p>'}</div>`, light)}</section>`).join('')}</div>
+  <div class="banks">${(lit.length ? lit : h.zones.slice(0, 1)).map((z) => `<section class="bank" style="--n:${Math.max(2, z.lights.length)}">${zoneTitle(z, low(z.name))}${zoneArea(z, `<div class="lights">${z.lights.map(light).join('') || '<p>no lights here yet</p>'}</div>`, light)}</section>`).join('')}</div>
   <div class="units">
-    ${unitOf('main house', main, button(main.boost, 'extra heating'))}
-    ${unitOf('small house', small, button(small.boost, 'extra heating'))}
-    ${unitOf('hot tub', h.tub, button(h.tub.heat, 'heat up'), tubCost(e, sel))}
+    ${unitOf(main.name, main, button(main.boost, 'extra heating'))}
+    ${small.map((x) => unitOf(x.name, x, button(x.boost, 'extra heating'))).join('')}
+    ${unitOf(h.tub.name, h.tub, button(h.tub.heat, 'heat up'), tubCost(e, sel))}
     <section class="unit power"><h2>electricity</h2>
       <div class="figures"><p><strong>${w}</strong><span>${wu} now</span></p><p><strong>${money(sel == null ? e.price ?? p.price : p.price)}</strong><span>${esc(e.unit)}${sel == null ? '' : ` at ${hh(sel)}`}</span></p></div>
       <div class="grille" role="group" aria-label="Electricity price through the day">${e.hours.map((x) => {

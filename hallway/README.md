@@ -1,6 +1,6 @@
 # Hallway
 
-A wall panel for Home Assistant in three designs: Panton, Blueprint and Rams. It controls lights and heating in two houses and a hot tub, and shows electricity use and price.
+A wall panel for Home Assistant in three designs: Panton, Blueprint and Rams. It controls lights and heating in a main house, up to two small houses and a hot tub, and shows electricity use and price.
 
 Plain HTML, CSS and JavaScript. No build step and no dependencies.
 
@@ -31,6 +31,35 @@ These steps are written so that an assistant with access to the Home Assistant m
    `name` must stay `hallway-panel`; it is the element that `panel.js` defines.
 3. Check the configuration, then restart Home Assistant. Ask the owner before restarting.
 4. Open `/hallway`. The first time, a settings sheet shows which light, thermostat and sensor was matched to what. Correct it and save. The choices are kept per browser, so do this on the tablet itself.
+
+### Settings in configuration.yaml
+
+Optional, and the best way for homes with many entities. Add `config:` to the panel's entry. Home Assistant only gives it to logged-in users, unlike the files in `www/`.
+
+```yaml
+panel_custom:
+  - name: hallway-panel
+    url_path: hallway
+    module_url: /local/hallway/panel.js
+    config:
+      names: { small: Guest house, small2: Studio }   # main, small, small2, tub, ground, up, spa
+      lights:                                         # floor/room, see js/plan.js
+        light.kitchen: up/kitchen
+        light.hallway: ground/hall
+      heaters:                                        # main, small, small2 or spa
+        number.heat_pump_offset: main
+        input_number.guest_house_target: small
+        input_number.tub_target: spa
+      roles:                                          # all roles: ROLES in js/model.js
+        tempMain: sensor.living_room_temperature
+        boostSmall: input_boolean.guest_house_heater
+        tubHeat: input_select.tub_mode
+        sauna: sensor.sauna_power
+      alerts:                                         # entity: the words to show while it is on
+        binary_sensor.cellar_leak: Water in the cellar
+```
+
+A section that is present replaces the guess for that section: what it leaves out is not shown. Lamps follow their group. Changes made in the panel's own Settings hold on that tablet until this part changes. Restart Home Assistant after editing it.
 
 ### The tablet
 
@@ -65,8 +94,12 @@ What it expects from Home Assistant:
 
 - **Lights:** any `light` entity. Tap to switch, drag sideways to dim, press and hold to choose warmth or colour. Names such as "Kitchen" or "Sovrum 2" place a light in its room; Settings can move it. Hue rooms and other light groups are what the designs show; the triangle by a floor's name lists the single lights in them. A light in no group is shown among the groups. Hue zones are hidden at first.
 - **Heating:** `climate` or `water_heater` entities. One dial moves all thermostats in a house by the same amount.
-- **Extra heating:** a `switch`, an `input_boolean`, or a `climate` entity with a `boost` preset. If the real thing is a script or something else, wrap it in a template switch.
-- **Hot tub:** a `climate` or `water_heater` for a temperature dial, or a plain `switch` for on and off only. In Panton, bubbles rise in the tub's block from 30°. The cost per hour assumes 3 kW; change `TUB_KW` in `js/model.js`.
+- **Heat pump without a thermostat:** a `number` or `input_number` that is not in degrees is treated as a curve offset. The dial then moves it in steps from −5 to +5, where 0 is normal heat. Numbers in °C are treated as target temperatures. Numbers are never guessed; choose them in Settings or `config:`.
+- **Small houses:** each has its own lights, temperature, dial and extra heating. One with nothing working in it is left out.
+- **Extra heating:** a `switch`, an `input_boolean`, a `select` such as Off/Auto/On, or a `climate` entity with a `boost` preset. If the real thing is a script or something else, wrap it in a template switch.
+- **Hot tub:** a `climate` or `water_heater` for a temperature dial, a plain `switch` for on and off only, or a `select` such as Off/Pump/Heating, which gets one button per option. Turning the dial never starts the heating. In Panton, bubbles rise in the tub's block from 30°. The cost per hour assumes 3 kW; change `TUB_KW` in `js/model.js`.
+- **Sauna:** a switch, thermostat or power sensor. The panel only says "Sauna is on"; it never switches it.
+- **Warnings:** `binary_sensor` entities that are on when something is wrong. They take one line at the top, and nothing when all is well. For anything else, such as freezing risk, make a template binary sensor.
 - **Price:** a sensor with a unit such as `SEK/kWh`. The day's curve and the cheapest hours need `raw_today` and `raw_tomorrow` attributes, as the custom Nordpool integration has. Without them the curve fills in hour by hour.
 
 Font: Spline Sans Mono, SIL Open Font License (`fonts/OFL.txt`).

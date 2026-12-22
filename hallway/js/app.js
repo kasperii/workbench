@@ -1,6 +1,6 @@
 import { HassPanel, host } from './hass.js';
-import { Demo } from './demo.js';
-import { HOUSES, PLACES, ROLES, build, fits, placeOf, sameTint, guess, hourOf, isGroup, shift, switchCommand, wanted } from './model.js';
+import { Demo, HEATERS } from './demo.js';
+import { HOUSES, PLACES, ROLES, build, configured, fits, isAlert, isHeater, placeOf, sameTint, hourOf, isGroup, shift, switchCommand, wanted } from './model.js';
 import { clock, esc, gestures, patch } from './ui.js';
 import { panton, pantonPick } from './panton.js';
 import { blueprint, blueprintPick } from './blueprint.js';
@@ -172,6 +172,10 @@ function act(name) {
     const t = [...home.houses.map((h) => h.boost), home.tub.heat].find((x) => x?.key === a);
     const on = b === 'on';
     if (t.on !== on) ask(a, on, () => [switchCommand(t, on)]);
+  } else if (what === 'mode') {
+    const t = [...home.houses.map((h) => h.boost), home.tub.heat].find((x) => x?.key === a);
+    const m = t.modes[+b];
+    if (!m.on) ask(a, m.value, () => [switchCommand(t, m.value)]);
   } else if (what === 'step') {
     // step:house:main:0.5 or step:tub:-0.5
     const key = c === undefined ? a : `${a}:${b}`;
@@ -234,14 +238,17 @@ function show(html) {
 }
 
 async function begin() {
+  // Settings saved on this tablet hold until the ones in configuration.yaml change.
+  const { config } = transport, from = config ? JSON.stringify(config) : '';
   plan = store.get('plan2');
+  if (plan && (plan.from || '') !== from && from) plan = null;
   if (!plan) {
     const all = await transport.entities();
-    plan = guess(all);
+    plan = { ...configured(all, config || {}), from };
     entities = all;
     store.set('plan2', plan);
     draw();
-    await setup(all);
+    if (!config) await setup(all);
   }
   poll();
 }
@@ -254,18 +261,26 @@ async function setup(all) {
     }
     if (!sheet.open) return;
   }
+  // Whatever is in use stays in the lists, even if it would not have been offered.
+  const listed = new Set(all.map((e) => e.id));
+  all = [...all, ...(await transport.entities(wanted(plan))).filter((e) => !listed.has(e.id))];
   const option = (v, label, chosen) => `<option value="${esc(v)}"${v === chosen ? ' selected' : ''}>${esc(label)}</option>`;
   const about = (e) => esc([e.name, e.area].filter((x, i, l) => x && l.indexOf(x) === i).join(', '));
   const now = (kind, e) => (kind === 'lights' ? placeOf(plan.lights[e.id], e) : plan.heaters[e.id]) ?? 'hide';
   const rows = (kind, list, places) => list.map((e) => `<label class="pick"><span>${about(e)}<small>${esc(e.id)}</small></span><select name="${kind}|${esc(e.id)}">${places.map(([v, n]) => option(v, n, now(kind, e))).join('')}${option('hide', 'Not shown', now(kind, e))}</select></label>`).join('');
   const every = all.filter((e) => e.id.startsWith('light.'));
   const groups = every.filter(isGroup), lights = every.filter((e) => !isGroup(e));
-  const heaters = all.filter((e) => /^(climate|water_heater)\./.test(e.id));
+  const heaters = all.filter(isHeater);
+  const alerts = all.filter((e) => isAlert(e) || plan.alerts?.[e.id]);
   show(`<form id="plan"><h1>Settings</h1>
     ${groups.length ? `<h2>Light groups</h2>${rows('lights', groups, PLACES)}` : ''}
     <h2>Single lights</h2>${rows('lights', lights, PLACES) || '<p>Home Assistant has no lights that this user can see.</p>'}
     <h2>Heating</h2><p>One dial moves every thermostat in a house by the same amount.</p>${rows('heaters', heaters, HOUSES) || '<p>No thermostats found.</p>'}
     <h2>Switches and sensors</h2>${ROLES.map(([r, label]) => `<label class="pick"><span>${label}</span><select name="roles|${r}">${option('', 'Not shown', plan.roles[r] || '')}${all.filter(fits[r]).map((e) => option(e.id, `${e.name} (${e.id})`, plan.roles[r])).join('')}</select></label>`).join('')}
+    ${alerts.length ? `<h2>Warnings</h2><p>One line at the top of the panel, only while something is wrong.</p>${alerts.map((e) => {
+    const as = plan.alerts?.[e.id] || 'hide';
+    return `<label class="pick"><span>${about(e)}<small>${esc(e.id)}</small></span><select name="alerts|${esc(e.id)}">${option(as === 'hide' ? 'show' : as, 'Shown', as)}${option('hide', 'Not shown', as)}</select></label>`;
+  }).join('')}` : ''}
     ${demo ? '<p class="hint">This is a demo home. Nothing real is being controlled.</p>' : ''}
     <div class="row sticky"><button type="submit" class="primary">Save</button><button type="button" data-do="close">Cancel</button>${inside ? '<button type="button" data-do="leave">Open Home Assistant</button>' : ''}</div></form>`);
 }
@@ -274,7 +289,7 @@ sheet.addEventListener('submit', async (e) => {
   e.preventDefault();
   const data = new FormData(e.target);
   if (e.target.id === 'plan') {
-    const next = { lights: {}, heaters: {}, roles: {} };
+    const next = { lights: {}, heaters: {}, roles: {}, alerts: {}, names: plan.names || {}, from: plan.from || '' };
     for (const [name, value] of data) {
       const i = name.indexOf('|');
       next[name.slice(0, i)][name.slice(i + 1)] = value;
@@ -308,6 +323,6 @@ if (inside) {
 } else {
   transport = new Demo();
   entities = await transport.entities();
-  plan = guess(entities);
+  plan = configured(entities, { heaters: HEATERS });
   draw();
 }

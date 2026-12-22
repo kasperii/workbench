@@ -110,3 +110,23 @@
 .panton .blue > :not(.bubbles) { position: relative; }
 @keyframes bubble { 0% { transform: none; opacity: 0; } 10% { opacity: .4; } 60% { opacity: .3; } 100% { transform: translateY(-90%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .panton .bubbles { display: none; } }
+
+/* Two small houses share the width that one has. */
+.panton .lilac { --c: #c4a6f2; }
+.panton .cottages { display: grid; gap: .1875rem; min-width: 0; min-height: 0; }
+.panton .two { grid-template-columns: 1fr 1fr; }
+.panton .two .block { padding-inline: 1.125rem; }
+.panton .two h2 { white-space: nowrap; }
+.panton .two .pair { flex-direction: column; gap: .625rem; }
+.panton .two .steps { margin-top: .5rem; }
+.panton .two .huge { font-size: 3.75rem; }
+.panton .two .extra { align-self: stretch; }
+.panton .two h3 { margin-bottom: .375rem; }
+.panton .two .onoff:not(.modes) button { width: 4.25rem; }
+.panton .two .ring { width: 2.75rem; margin-bottom: .1875rem; }
+.panton .two .area { padding-top: .5rem; }
+.panton .onoff.modes button { width: 4.5rem; font-size: 1rem; }
+#app .panton .note { background: #ec5f38; color: #0b0b0b; }
+@media (min-width: 900px) and (orientation: landscape) { .panton .col:has(.two) { grid-template-rows: auto 1fr; } }
+@media (max-width: 385px) { .panton .two { grid-template-columns: minmax(0, 1fr); } .panton .onoff.modes button { width: 3.75rem; font-size: .875rem; } }
+.panton .lights > p { grid-column: 1 / -1; }

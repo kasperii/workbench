@@ -20,6 +20,11 @@
     st('climate.badtunna', 'off', { friendly_name: 'Badtunna', temperature: 38, current_temperature: 12, min_temp: 10, max_temp: 40, hvac_modes: ['off', 'heat'] }),
     st('sensor.nordpool', '1.2', { friendly_name: 'Nordpool', unit_of_measurement: 'SEK/kWh', raw_today: quarters, raw_tomorrow: [] }),
     st('sensor.house_power', '2.41', { friendly_name: 'House power', device_class: 'power', unit_of_measurement: 'kW' }),
+    st('number.pump_curve_offset', '0', { friendly_name: 'Curve offset', min: -10, max: 10, step: 1 }),
+    st('input_number.cabin_target', '16', { friendly_name: 'Cabin target', min: 5, max: 25, step: 0.5, unit_of_measurement: '°C' }),
+    st('input_select.spa_mode', 'Off', { friendly_name: 'Spa mode', options: ['Off', 'Pump', 'Heating'] }),
+    st('switch.sauna_plug', 'off', { friendly_name: 'Sauna heater' }),
+    st('binary_sensor.cellar', 'off', { friendly_name: 'Cellar <i>water</i>', device_class: 'moisture' }),
     st('person.someone', 'home', { friendly_name: 'Someone' }),
   ].map((s) => [s.entity_id, s]));
   const push = (connected = true) => { el.hass = {
@@ -35,6 +40,8 @@
       if (service === 'turn_off') { s.state = 'off'; delete s.attributes.brightness; }
       if (service === 'turn_on') { s.state = 'on'; if (data.brightness_pct || !s.attributes.brightness) s.attributes.brightness = Math.round((data.brightness_pct ?? 100) * 2.55); }
       if (service === 'set_temperature') s.attributes.temperature = data.temperature;
+      if (service === 'set_value') s.state = String(data.value);
+      if (service === 'select_option') s.state = data.option;
       if (service === 'set_hvac_mode') s.state = data.hvac_mode;
       states = { ...states, [target.entity_id]: s };
       push();
@@ -42,6 +49,14 @@
   }; };
   window.push = push;
   window.wall = (id, state) => { states = { ...states, [id]: { ...states[id], state } }; push(); };
+  // test/ha.html#config: settings that come from configuration.yaml.
+  if (location.hash === '#config') el.panel = { config: {
+    names: { small2: 'Cabin <b>' },
+    lights: { 'light.hue_kitchen': 'up/kitchen' },
+    heaters: { 'number.pump_curve_offset': 'main', 'input_number.cabin_target': 'small2' },
+    roles: { tubHeat: 'input_select.spa_mode', sauna: 'switch.sauna_plug' },
+    alerts: { 'binary_sensor.cellar': 'Water in the cellar' },
+  } };
   document.body.append(el);
   push();
 </script>

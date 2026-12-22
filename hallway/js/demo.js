@@ -23,6 +23,9 @@ const sensor = (id, name, state, unit, device_class, extra = {}) => ({
 const PRICES = [0.62, 0.55, 0.48, 0.44, 0.47, 0.58, 0.96, 1.62, 1.88, 1.54, 1.21, 1.08, 0.99, 0.97, 1.12, 1.43, 1.97, 2.34, 2.12, 1.66, 1.24, 0.98, 0.81, 0.7];
 const USE = [1.1, 1, 1, 0.9, 1, 1.3, 2.4, 3.1, 2.2, 1.6, 1.4, 1.5, 1.9, 1.5, 1.4, 1.7, 2.8, 3.9, 4.2, 3.3, 2.6, 2.2, 1.7, 1.3];
 
+/** What the demo home puts in configuration.yaml: the numbers that steer heating are never guessed. */
+export const HEATERS = { 'number.heat_pump_offset': 'main', 'climate.cottage': 'small', 'climate.studio': 'small2', 'input_number.tub_target': 'spa' };
+
 export class Demo {
   constructor() {
     const midnight = new Date();
@@ -45,12 +48,20 @@ export class Demo {
       light('loft', 'Loft', 'Loft', 'Upper floor', 25),
       ...group('cottage_room', 'Room', 'Small house', 'Small house', 0, ['ceiling', 'bedside', 'desk']),
       light('cottage_porch', 'Porch', 'Small house', 'Small house', 25),
+      light('studio', 'Ceiling', 'Small house 2', 'Small house 2', 0),
       light('tub', 'Hot tub', 'Hot tub', 'Spa', 60),
       light('sauna', 'Sauna', 'Sauna', 'Spa', 0),
-      climate('main', 'Main house', 'Ground floor', 20.5, 21, 10, 28),
+      // The main house has a heat pump, which is only nudged up or down.
+      sensor('indoor_temperature', 'Main house indoor temperature', 20.5, '°C', 'temperature'),
+      { id: 'number.heat_pump_offset', name: 'Heat pump curve offset', area: '', floor: '', state: '1', a: { min: -10, max: 10, step: 1 } },
       climate('cottage', 'Small house', 'Small house', 15.5, 16, 8, 28),
-      climate('tub', 'Hot tub', 'Spa', 34, 38, 15, 40),
+      climate('studio', 'Small house 2', 'Small house 2', 17.5, 19, 8, 28),
+      sensor('tub_temperature', 'Hot tub temperature', 34, '°C', 'temperature'),
+      { id: 'input_number.tub_target', name: 'Hot tub target', area: '', floor: 'Spa', state: '38', a: { min: 30, max: 45, step: 0.5, unit_of_measurement: '°C' } },
+      { id: 'input_select.tub_mode', name: 'Hot tub mode', area: '', floor: 'Spa', state: 'Heating', a: { options: ['Off', 'Pump', 'Heating'] } },
+      { id: 'binary_sensor.leak', name: 'Water leak, utility room', area: '', floor: '', state: 'off', a: { device_class: 'moisture' } },
       { id: 'switch.main_boost', name: 'Main house extra heating', area: '', floor: 'Ground floor', state: 'off', a: {} },
+      { id: 'switch.studio_boost', name: 'Small house 2 extra heating', area: '', floor: 'Small house 2', state: 'on', a: {} },
       { id: 'switch.cottage_boost', name: 'Small house extra heating', area: '', floor: 'Small house', state: 'off', a: {} },
       sensor('outdoor_temperature', 'Outdoor temperature', -2, '°C', 'temperature'),
       sensor('home_power', 'Home power', USE[hour] * 1000, 'W', 'power'),
@@ -61,10 +72,10 @@ export class Demo {
 
   async entities(ids) {
     // The tub warms and cools a hundred times faster than a real one, to show what that looks like.
-    const tub = this.list.find((e) => e.id === 'climate.tub').a;
-    const goal = tub.hvac_action === 'off' ? 24 : tub.temperature;
-    if (ids) tub.current_temperature += Math.sign(goal - tub.current_temperature) * 0.5;
-    if (tub.hvac_action !== 'off') tub.hvac_action = tub.current_temperature < goal ? 'heating' : 'idle';
+    const get = (id) => this.list.find((e) => e.id === id);
+    const tub = get('sensor.tub_temperature');
+    const goal = get('input_select.tub_mode').state === 'Heating' ? +get('input_number.tub_target').state : 24;
+    if (ids) tub.state = String(+tub.state + Math.sign(goal - tub.state) * 0.5);
     return structuredClone(ids ? this.list.filter((e) => ids.includes(e.id)) : this.list);
   }
 
@@ -92,6 +103,8 @@ export class Demo {
         if (data.hs_color) Object.assign(e.a, { color_mode: 'xy', hs_color: data.hs_color });
       }
     }
+    if (service === 'set_value') e.state = String(data.value);
+    if (service === 'select_option') e.state = data.option;
     if (service === 'set_temperature') e.a.temperature = data.temperature;
     if (service === 'set_hvac_mode') e.state = data.hvac_mode;
     if (e.a.hvac_action) e.a.hvac_action = e.state === 'off' ? 'off' : e.a.current_temperature < e.a.temperature ? 'heating' : 'idle';
