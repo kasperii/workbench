@@ -27,6 +27,7 @@ export class Demo {
       light('bed2', 'Bedroom 2', 'Bedroom 2', 'Ground floor', 0),
       light('bed3', 'Bedroom 3', 'Bedroom 3', 'Ground floor', 30),
       light('bed4', 'Bedroom 4', 'Bedroom 4', 'Ground floor', 0),
+      light('hall_up', 'Upper hall', 'Hall', 'Upper floor', 40),
       light('kitchen', 'Kitchen', 'Kitchen', 'Upper floor', 100),
       light('dining', 'Dining', 'Dining', 'Upper floor', 45),
       light('living', 'Living room', 'Living room', 'Upper floor', 60),
