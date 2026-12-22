@@ -50,7 +50,11 @@ export const PLACES = ZONES.flatMap(([z, name]) => {
   const rooms = Object.entries(FLOORS[z].rooms);
   return rooms.length ? rooms.map(([r, [label]]) => [`${z}/${r}`, `${name}: ${label.toLowerCase()}`]) : [[z, name]];
 });
-export const placeOf = (saved, e) => (!saved || saved === 'hide' || saved.includes('/') ? saved : place(saved, e));
+export const placeOf = (saved, e) => {
+  if (!saved || saved === 'hide') return saved;
+  const [zone, room] = saved.split('/');
+  return FLOORS[zone]?.rooms[room] ? saved : place(zone, e);
+};
 
 /** First guess at the plan. Everything here can be corrected in Rooms and sensors. */
 export function guess(entities) {
