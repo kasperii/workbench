@@ -1,0 +1,133 @@
+// Small helpers shared by the three designs: escaping, formatting, dials, gestures and DOM patching.
+
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const deg = (t, digits = 1) => (t == null ? '–' : `${(Math.round(t * 10 ** digits) / 10 ** digits).toString().replace('-', '−')}°`);
+export const money = (p) => (p == null ? '–' : Math.abs(p) >= 10 ? p.toFixed(0) : p.toFixed(2)).replace('-', '−');
+export const watts = (w) => (w == null ? ['–', ''] : w >= 1000 || w <= -1000 ? [(w / 1000).toFixed(1), 'kW'] : [Math.round(w).toString(), 'W']);
+export const clock = (t) => new Date(t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+export const day = (t) => new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+export const hh = (h) => String(h).padStart(2, '0');
+
+// Dials run from lower left, over the top, to lower right.
+const START = -135, SWEEP = 270;
+export const angle = (d) => START + (d.max === d.min ? 0 : (d.value - d.min) / (d.max - d.min)) * SWEEP;
+export const polar = (a, r, c = 100) => {
+  const t = ((a - 90) * Math.PI) / 180;
+  return [c + r * Math.cos(t), c + r * Math.sin(t)].map((n) => n.toFixed(2));
+};
+export const ticks = (n, r1, r2, from = START, sweep = SWEEP) => Array.from({ length: n }, (_, i) => {
+  const a = from + (sweep * i) / (n - 1);
+  const [x1, y1] = polar(a, r1), [x2, y2] = polar(a, r2);
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+}).join('');
+
+/** Attributes that make an element a dial: drag it round, or use the arrow keys. */
+export const dialAttrs = (d, label) => `role="slider" tabindex="0" aria-label="${esc(label)}" data-range="${esc(d.key)}" data-mode="dial" data-min="${d.min}" data-max="${d.max}" data-step="${d.step}" data-value="${d.value}" aria-valuemin="${d.min}" aria-valuemax="${d.max}" aria-valuenow="${d.value}" aria-valuetext="${d.value} degrees"`;
+
+/** Attributes that make a light: tap to switch, drag sideways to dim. */
+export const lightAttrs = (l) => `type="button" data-act="${esc(l.key)}" aria-pressed="${l.on}" aria-label="${esc(l.name)}, ${l.gone ? 'no contact' : l.on ? `${l.pct} percent` : 'off'}"${l.gone ? ' disabled' : ''}${l.dims && !l.gone ? ` data-range="${esc(l.key)}" data-mode="x" data-min="0" data-max="100" data-step="5" data-value="${l.pct}"` : ''}`;
+export const lightState = (l) => (l.gone ? 'no contact' : !l.on ? 'off' : l.dims ? `${l.pct}%` : 'on');
+
+export const stepAttrs = (d, by, label) => `type="button" data-act="step:${esc(d.key)}:${by}" aria-label="${esc(label)}"${(by > 0 ? d.value >= d.max : d.value <= d.min) ? ' disabled' : ''}`;
+
+export const chrome = (name) => `<nav class="chrome" aria-label="Panel">
+  <button type="button" data-act="style" aria-label="Change design, now ${name}">${name}</button>
+  <button type="button" data-act="setup">Settings</button></nav>`;
+
+export const cheapText = (e) => (e.cheapest ? `Cheapest ${clock(e.cheapest.from).slice(0, 2)}–${clock(e.cheapest.to).slice(0, 2)}` : '');
+
+/** The hour being inspected, or the current one. */
+export const picked = (e, sel) => e.hours[sel ?? e.hour];
+
+/** Makes `live` look like `html`, touching only what differs, so transitions and focus survive. */
+export function patch(live, html) {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  children(live, t.content);
+}
+function children(a, b) {
+  const want = [...b.childNodes];
+  want.forEach((n, i) => {
+    const o = a.childNodes[i];
+    if (!o) a.append(n);
+    else if (o.nodeName !== n.nodeName || o.nodeType !== n.nodeType) o.replaceWith(n);
+    else if (o.nodeType === 3) { if (o.data !== n.data) o.data = n.data; }
+    else if (o.nodeType === 1) {
+      for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
+      for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+      children(o, n);
+    }
+  });
+  while (a.childNodes.length > want.length) a.lastChild.remove();
+}
+
+/**
+ * One set of listeners for all designs.
+ * act(name) on tap; range(key, value, done) while dragging and when let go.
+ * Dragging is relative, so a stray touch on a dial never makes the temperature jump.
+ */
+export function gestures(root, { act, range }) {
+  let drag = null, swallow = false;
+  const read = (el) => ({
+    key: el.dataset.range, mode: el.dataset.mode, min: +el.dataset.min, max: +el.dataset.max,
+    step: +el.dataset.step, value: +el.dataset.value,
+  });
+  const snap = (d, v) => {
+    const s = Math.round(Math.round(v / d.step) * d.step * 100) / 100;
+    return Math.min(d.max, Math.max(d.min, s));
+  };
+  const around = (e, d) => (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) * 180) / Math.PI;
+
+  root.addEventListener('pointerdown', (e) => {
+    swallow = false;
+    const el = e.target.closest('[data-range]');
+    if (!el || drag || e.button) return;
+    const r = el.getBoundingClientRect();
+    drag = { ...read(el), id: e.pointerId, x: e.clientX, cx: r.left + r.width / 2, cy: r.top + r.height / 2, moved: false, el };
+    drag.raw = drag.value;
+    drag.last = around(e, drag);
+    if (drag.mode === 'dial') el.setPointerCapture(e.pointerId);
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    let next;
+    if (drag.mode === 'x') {
+      const dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) < 10) return;
+      if (!drag.moved) drag.el.setPointerCapture(e.pointerId);
+      drag.moved = true;
+      next = snap(drag, drag.raw + (dx / 180) * (drag.max - drag.min));
+    } else {
+      const a = around(e, drag);
+      const turn = ((a - drag.last + 540) % 360) - 180;
+      drag.last = a;
+      if (Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) < 12) return;
+      drag.raw = Math.min(drag.max, Math.max(drag.min, drag.raw + (turn / SWEEP) * (drag.max - drag.min)));
+      next = snap(drag, drag.raw);
+      drag.moved = true;
+    }
+    if (next !== drag.value) { drag.value = next; range(drag.key, next, false); }
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (d.moved) { swallow = d.mode === 'x'; range(d.key, d.value, true); }
+  };
+  root.addEventListener('pointerup', end);
+  root.addEventListener('pointercancel', end);
+  root.addEventListener('click', (e) => {
+    if (swallow) { swallow = false; return; }
+    const el = e.target.closest('[data-act]');
+    if (el && !el.disabled) act(el.dataset.act);
+  });
+  root.addEventListener('keydown', (e) => {
+    const el = e.target.closest('[data-range]');
+    const way = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+    if (!el || !way) return;
+    e.preventDefault();
+    const d = read(el);
+    range(d.key, snap(d, d.value + way * d.step), true);
+  });
+  return { busy: () => Boolean(drag) };
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pretend Home Assistant</title>
+<!-- Loads panel.js the way Home Assistant does, with a made-up `hass`. Calls are kept in window.calls. -->
+<body>
+<script type="module">
+  import '../panel.js';
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const quarters = Array.from({ length: 96 }, (_, i) => ({ start: new Date(+now + i * 9e5), value: 1 + Math.sin(i / 15) / 2 }));
+  const st = (entity_id, state, attributes) => ({ entity_id, state, attributes });
+  window.calls = [];
+  const el = document.createElement('hallway-panel');
+  let states = Object.fromEntries([
+    st('light.hue_kitchen_1', 'on', { friendly_name: 'Kitchen <b>lamp</b>', brightness: 128, supported_color_modes: ['color_temp'] }),
+    st('light.hue_kitchen', 'on', { friendly_name: 'Kitchen', is_hue_group: true, brightness: 128 }),
+    st('light.hue_bedroom_1', 'off', { friendly_name: 'Bed', supported_color_modes: ['brightness'] }),
+    st('light.spa', 'unavailable', { friendly_name: 'Badtunna' }),
+    st('climate.hall', 'heat', { friendly_name: 'Hall', temperature: 21, current_temperature: 20.2, min_temp: 7, max_temp: 35, hvac_action: 'heating' }),
+    st('climate.sovrum', 'heat', { friendly_name: 'Sovrum', temperature: 19, current_temperature: 19, min_temp: 7, max_temp: 35 }),
+    st('climate.badtunna', 'off', { friendly_name: 'Badtunna', temperature: 38, current_temperature: 12, min_temp: 10, max_temp: 40, hvac_modes: ['off', 'heat'] }),
+    st('sensor.nordpool', '1.2', { friendly_name: 'Nordpool', unit_of_measurement: 'SEK/kWh', raw_today: quarters, raw_tomorrow: [] }),
+    st('sensor.house_power', '2.41', { friendly_name: 'House power', device_class: 'power', unit_of_measurement: 'kW' }),
+    st('person.someone', 'home', { friendly_name: 'Someone' }),
+  ].map((s) => [s.entity_id, s]));
+  const push = (connected = true) => { el.hass = {
+    states, connected,
+    entities: { 'light.hue_kitchen_1': { area_id: 'k' }, 'light.hue_bedroom_1': { device_id: 'd' } },
+    devices: { d: { area_id: 'b' } },
+    areas: { k: { name: 'Kitchen', floor_id: 'g' }, b: { name: 'Bedroom', floor_id: 'u' } },
+    floors: { g: { name: 'Ground' }, u: { name: 'Övervåning' } },
+    async callService(domain, service, data, target) {
+      calls.push([`${domain}.${service}`, data, target.entity_id]);
+      if (window.refuse) throw { message: 'Not allowed' };
+      const s = structuredClone(states[target.entity_id]);
+      if (service === 'turn_off') { s.state = 'off'; delete s.attributes.brightness; }
+      if (service === 'turn_on') { s.state = 'on'; s.attributes.brightness = Math.round((data.brightness_pct ?? 100) * 2.55); }
+      if (service === 'set_temperature') s.attributes.temperature = data.temperature;
+      if (service === 'set_hvac_mode') s.state = data.hvac_mode;
+      states = { ...states, [target.entity_id]: s };
+      push();
+    },
+  }; };
+  window.push = push;
+  window.wall = (id, state) => { states = { ...states, [id]: { ...states[id], state } }; push(); };
+  document.body.append(el);
+  push();
+</script>
