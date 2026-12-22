@@ -3,16 +3,13 @@
 .panton .block { --shade: color-mix(in srgb, var(--c) 78%, #000); position: relative; background: var(--c); border-radius: 1.75rem; padding: 1rem 1.25rem 1.125rem; display: flex; flex-direction: column; min-width: 0; }
 .panton .white { --c: #fff; } .panton .mint { --c: #bbf5e0; } .panton .brown { --c: #b0694d; } .panton .pink { --c: #ffaee4; }
 .panton .yellow { --c: #f9c52f; } .panton .sky { --c: #a5dbf7; } .panton .orange { --c: #ec5f38; } .panton .blue { --c: #0a8fd6; }
-/* The stepped notch where two blocks lock together. */
-.panton .col .block + .block::before, .panton .col .block:not(:last-child)::after { content: ""; position: absolute; z-index: 2; width: 1.125rem; height: 1rem; background: var(--c); border: .1875rem solid #000; }
-.panton .col .block + .block::before { top: -.9375rem; left: var(--up, 5.25rem); border-bottom: 0; }
-.panton .col .block:not(:last-child)::after { bottom: -.9375rem; left: var(--down, 4.3125rem); border-top: 0; }
-.panton .col .flip::before { --up: calc(100% - 6rem); }
-.panton .col .block:has(+ .flip)::after { --down: calc(100% - 6.9375rem); }
-
 .panton h2 { font-size: 1.25rem; line-height: 1.2; }
 .panton h3 { font-size: 1rem; margin-bottom: .5rem; }
 .panton .sub, .panton .foot { font-size: 1rem; line-height: 1.3; }
+.panton .turning { font-size: 1.5rem; }
+.panton .set { display: flex; justify-content: space-between; align-items: center; min-height: 3.25rem; }
+.panton .set .steps { margin-top: 0; }
+.panton .cost { margin-top: .625rem; text-align: center; }
 .panton .huge { font-size: 5rem; line-height: .95; letter-spacing: -.055em; margin-top: .375rem; font-variant-numeric: tabular-nums; }
 .panton .mint .huge { font-size: 8.25rem; }
 .panton .big { font-size: 2.75rem; line-height: 1; letter-spacing: -.045em; }
@@ -64,14 +61,12 @@
   .panton { grid-template-columns: 1fr 1fr; }
   .panton header, .panton .col:last-child { grid-column: 1 / -1; }
   .panton .col:last-child { grid-template-columns: 1fr 1fr; }
-  .panton .col:last-child .block::before, .panton .col:last-child .block::after { display: none; }
 }
 @media (min-width: 900px) and (orientation: landscape) {
   .panton { grid-template-columns: 21rem 1fr 1fr; grid-template-rows: auto 1fr; height: 100dvh; min-height: 0; }
   .panton .col { grid-template-rows: 1fr auto; min-height: 0; }
   .panton .col:nth-of-type(2) { grid-template-rows: 1fr auto auto; }
   .panton .col:last-child { grid-column: auto; grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-  .panton .col:last-child .block::before, .panton .col:last-child .block::after { display: block; }
 }
 @media (max-width: 699px) {
   .panton header.block { flex-wrap: wrap; gap: .75rem 1.25rem; }

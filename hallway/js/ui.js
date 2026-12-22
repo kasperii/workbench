@@ -1,5 +1,7 @@
 // Small helpers shared by the three designs: escaping, formatting, dials, gestures and DOM patching.
 
+import { TUB_KW } from './model.js';
+
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const deg = (t, digits = 1) => (t == null ? '–' : `${(Math.round(t * 10 ** digits) / 10 ** digits).toString().replace('-', '−')}°`);
 export const money = (p) => (p == null ? '–' : Math.abs(p) >= 10 ? p.toFixed(0) : p.toFixed(2)).replace('-', '−');
@@ -21,8 +23,27 @@ export const ticks = (n, r1, r2, from = START, sweep = SWEEP) => Array.from({ le
   return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
 }).join('');
 
+/** The part of a dial that turns it when the page can scroll; elsewhere a swipe scrolls. In percent. */
+export const grip = (x, y) => `<span class="grip" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"></span>`;
+
+/** Roughly how a light looks, kept pale enough to tell apart from the orange that means heating. */
+const WHITES = [[2000, [255, 183, 101]], [2700, [255, 210, 140]], [4000, [255, 236, 190]], [5000, [246, 242, 226]], [6500, [201, 222, 252]]];
+export function tintCss(t) {
+  if (t?.h != null) return `hsl(${Math.round(t.h)} 100% ${Math.round(100 - (t.s ?? 100) / 2)}%)`;
+  const k = Math.min(6500, Math.max(2000, t?.k ?? 2700));
+  const i = Math.max(1, WHITES.findIndex(([w]) => w >= k));
+  const [k0, a] = WHITES[i - 1], [k1, b] = WHITES[i];
+  return `rgb(${a.map((v, j) => Math.round(v + ((b[j] - v) * (k - k0)) / (k1 - k0))).join(' ')})`;
+}
+
+/** What three kilowatts of hot tub cost for an hour, at the current or inspected price. */
+export function tubCost(e, sel) {
+  const price = sel == null ? e.price ?? picked(e, sel).price : picked(e, sel).price;
+  return price == null ? '' : `${money(price * TUB_KW)} ${e.unit.replace(/\s*\/\s*kwh/i, '')}/h`;
+}
+
 /** Attributes that make an element a dial: drag it round, or use the arrow keys. */
-export const dialAttrs = (d, label) => `role="slider" tabindex="0" aria-label="${esc(label)}" data-range="${esc(d.key)}" data-mode="dial" data-min="${d.min}" data-max="${d.max}" data-step="${d.step}" data-value="${d.value}" aria-valuemin="${d.min}" aria-valuemax="${d.max}" aria-valuenow="${d.value}" aria-valuetext="${d.value} degrees"`;
+export const dialAttrs = (d, label) => `role="slider" tabindex="0" aria-label="${esc(label)}" data-range="${esc(d.key)}" data-mode="dial" data-min="${d.min}" data-max="${d.max}" data-step="${d.step}" data-value="${d.value}" aria-valuemin="${d.min}" aria-valuemax="${d.max}" aria-valuenow="${d.value}" aria-valuetext="${d.value} degrees"${d.turning ? ' data-turning' : ''}`;
 
 /** Attributes that make a light: tap to switch, drag sideways to dim. */
 export const lightAttrs = (l) => `type="button" data-act="${esc(l.key)}" aria-pressed="${l.on}" aria-label="${esc(l.name)}, ${l.gone ? 'no contact' : l.on ? `${l.pct} percent` : 'off'}"${l.gone ? ' disabled' : ''}${l.dims && !l.gone ? ` data-range="${esc(l.key)}" data-mode="x" data-min="0" data-max="100" data-step="5" data-value="${l.pct}"` : ''}`;
@@ -63,11 +84,12 @@ function children(a, b) {
 
 /**
  * One set of listeners for all designs.
+ * hold(key) on a long press on a light, or its context menu;
  * act(name) on tap; range(key, value, done) while dragging and when let go.
  * Dragging is relative, so a stray touch on a dial never makes the temperature jump.
  */
-export function gestures(root, { act, range }) {
-  let drag = null, swallow = false;
+export function gestures(root, { act, range, hold }) {
+  let drag = null, swallow = false, press = 0;
   const read = (el) => ({
     key: el.dataset.range, mode: el.dataset.mode, min: +el.dataset.min, max: +el.dataset.max,
     step: +el.dataset.step, value: +el.dataset.value,
@@ -82,11 +104,13 @@ export function gestures(root, { act, range }) {
     swallow = false;
     const el = e.target.closest('[data-range]');
     if (!el || drag || e.button) return;
+    if (el.dataset.mode === 'dial' && e.pointerType === 'touch' && !('fits' in document.documentElement.dataset) && !e.target.closest('.grip')) return;
     const r = el.getBoundingClientRect();
     drag = { ...read(el), id: e.pointerId, x: e.clientX, cx: r.left + r.width / 2, cy: r.top + r.height / 2, moved: false, el };
     drag.raw = drag.value;
     drag.last = around(e, drag);
     if (drag.mode === 'dial') el.setPointerCapture(e.pointerId);
+    else press = setTimeout(() => { const { key } = drag; drag = null; swallow = true; hold(key); }, 500);
   });
   root.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -94,6 +118,7 @@ export function gestures(root, { act, range }) {
     if (drag.mode === 'x') {
       const dx = e.clientX - drag.x;
       if (!drag.moved && Math.abs(dx) < 10) return;
+      clearTimeout(press);
       if (!drag.moved) drag.el.setPointerCapture(e.pointerId);
       drag.moved = true;
       next = snap(drag, drag.raw + (dx / 180) * (drag.max - drag.min));
@@ -109,6 +134,7 @@ export function gestures(root, { act, range }) {
     if (next !== drag.value) { drag.value = next; range(drag.key, next, false); }
   });
   const end = (e) => {
+    clearTimeout(press);
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
@@ -116,6 +142,14 @@ export function gestures(root, { act, range }) {
   };
   root.addEventListener('pointerup', end);
   root.addEventListener('pointercancel', end);
+  root.addEventListener('contextmenu', (e) => {
+    const el = e.target.closest('[data-mode=x]');
+    if (!el) return;
+    e.preventDefault();
+    clearTimeout(press);
+    drag = null;
+    if (!swallow) hold(el.dataset.range);
+  });
   root.addEventListener('click', (e) => {
     if (swallow) { swallow = false; return; }
     const el = e.target.closest('[data-act]');

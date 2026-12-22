@@ -79,6 +79,24 @@ const num = (x) => { const n = parseFloat(x); return Number.isFinite(n) ? n : nu
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const snap = (v, step) => Math.round(Math.round(v / step) * step * 100) / 100;
 export const HOUR = 36e5;
+export const TUB_KW = 3; // what the hot tub draws while heating
+const COLOUR = ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'];
+
+/** The colour a light has: {k} for a white in kelvin, {h, s} for a real colour, null if unknown. */
+function tintOf(e) {
+  if (COLOUR.includes(e.a.color_mode) && e.a.hs_color) return { h: e.a.hs_color[0], s: e.a.hs_color[1] };
+  return e.a.color_temp_kelvin ? { k: e.a.color_temp_kelvin } : null;
+}
+export const sameTint = (a, b) => Boolean(a && b && (a.k ? b.k && Math.abs(a.k - b.k) < 80 : b.h != null && Math.abs(a.h - b.h) < 5));
+
+/** What the heating is doing about the difference between the room and the dial. */
+function status(now, d, on) {
+  if (!d) return '';
+  const to = `${String(d.value)}°`;
+  if (!on) return `set to ${to}, heating off`;
+  if (now == null) return `set to ${to}`;
+  return d.value > now + 0.05 ? `heating to ${to}` : d.value < now - 0.05 ? `lowering to ${to}` : `holding ${to}`;
+}
 export const hourOf = (t) => Math.floor(t / HOUR) * HOUR;
 
 /** Average price per hour, whether the source is hourly or quarterly. */
@@ -115,7 +133,10 @@ export function build(entities, plan, pending = new Map(), log = {}, now = Date.
       const modes = e.a.supported_color_modes;
       const real = e.state !== 'on' ? 0 : e.a.brightness == null ? 100 : Math.max(1, Math.round(e.a.brightness / 2.55));
       const pct = ask(`light:${lid}`, real);
-      return { id: lid, key: `light:${lid}`, name: e.name, real, pct, on: pct > 0, gone: gone(e), dims: !modes || modes.some((m) => m !== 'onoff') };
+      return { id: lid, key: `light:${lid}`, name: e.name, real, pct, on: pct > 0, gone: gone(e), dims: !modes || modes.some((m) => m !== 'onoff'),
+        realTint: tintOf(e), tint: ask(`tint:${lid}`, tintOf(e)),
+        warm: Boolean(modes?.includes('color_temp')), colour: Boolean(modes?.some((m) => COLOUR.includes(m))),
+        kelvin: [e.a.min_color_temp_kelvin || 2000, e.a.max_color_temp_kelvin || 6500] };
     }),
   }));
 
@@ -133,19 +154,18 @@ export function build(entities, plan, pending = new Map(), log = {}, now = Date.
     const real = snap(set.reduce((s, e) => s + num(e.a.temperature), 0) / set.length, step);
     const min = Math.min(real, Math.max(lo, ...set.map((e) => e.a.min_temp ?? lo)));
     const max = Math.max(real, Math.min(hi, ...set.map((e) => e.a.max_temp ?? hi)));
-    return { key, min, max, step, real, value: clamp(ask(key, real), min, max), heaters: set };
+    return { key, min, max, step, real, value: clamp(ask(key, real), min, max), turning: pending.has(key), heaters: set };
   };
 
   const houses = HOUSES.slice(0, 2).map(([id, name]) => {
     const heaters = Object.entries(plan.heaters).filter(([, h]) => h === id).map(([hid]) => by.get(hid)).filter(Boolean);
     const sensed = heaters.map((e) => num(e.a.current_temperature)).filter((t) => t != null);
     const given = num(role(id === 'main' ? 'tempMain' : 'tempSmall')?.state);
+    const temp = given ?? (sensed.length ? sensed.reduce((a, b) => a + b) / sensed.length : null);
+    const d = dial(`house:${id}`, heaters, 14, 26);
     return {
-      id, name,
-      now: given ?? (sensed.length ? sensed.reduce((a, b) => a + b) / sensed.length : null),
-      dial: dial(`house:${id}`, heaters, 14, 26),
-      heating: heaters.some((e) => e.a.hvac_action === 'heating'),
-      off: heaters.length > 0 && heaters.every((e) => e.state === 'off'),
+      id, name, now: temp, dial: d,
+      status: status(temp, d, heaters.some((e) => e.state !== 'off')),
       boost: toggle(id === 'main' ? 'boostMain' : 'boostSmall'),
     };
   });
@@ -153,11 +173,9 @@ export function build(entities, plan, pending = new Map(), log = {}, now = Date.
   const tubHeat = toggle('tubHeat');
   const tubHeater = [tubHeat?.entity, ...Object.keys(plan.heaters).filter((id) => plan.heaters[id] === 'spa').map((id) => by.get(id))]
     .find((e) => e && isHeater(e));
-  const tub = {
-    now: num(role('tubTemp')?.state) ?? num(tubHeater?.a.current_temperature),
-    heat: tubHeat,
-    dial: tubHeater ? dial('tub', [tubHeater], 20, 40) : null,
-  };
+  const tubNow = num(role('tubTemp')?.state) ?? num(tubHeater?.a.current_temperature);
+  const tubDial = tubHeater ? dial('tub', [tubHeater], 20, 40) : null;
+  const tub = { now: tubNow, heat: tubHeat, dial: tubDial, status: status(tubNow, tubDial, tubHeat ? tubHeat.on : true) };
 
   const power = role('power');
   const watts = num(power?.state) == null ? null : num(power.state) * (/^kw$/i.test(unit(power)) ? 1000 : 1);

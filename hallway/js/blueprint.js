@@ -1,4 +1,4 @@
-import { angle, chrome, cheapText, clock, day, deg, dialAttrs, esc, lightAttrs, lightState, money, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tubCost, day, deg, dialAttrs, esc, lightAttrs, lightState, money, picked, polar, stepAttrs, ticks, watts, hh } from './ui.js';
 
 // A section drawing of the property. Every room holds its lamp; a brighter lamp draws more rays.
 function lamp(l) {
@@ -14,12 +14,12 @@ const floor = (z) => `<div class="floor" role="group" aria-label="${z.name}">${z
 const roof = (chimney) => `<svg class="roof" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path d="${chimney ? 'M286 25V4H312V33' : ''}M0 59.5L200 1L400 59.5"/></svg>`;
 
 const ring = (d, label, inner) => {
-  const [x, y] = polar(angle(d), 64);
-  return `<div class="dial" ${dialAttrs(d, label)}><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="76"/><g class="ticks">${ticks(37, 84, 92)}</g><circle class="dot" cx="${x}" cy="${y}" r="4.5"/></svg><div class="read">${inner}</div></div>`;
+  const [x, y] = polar(angle(d), 76);
+  return `<div class="dial" ${dialAttrs(d, label)}><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="76"/><g class="ticks">${ticks(37, 84, 92)}</g><circle class="dot" cx="${x}" cy="${y}" r="6.5"/></svg>${grip(x / 2, y / 2)}<div class="read">${inner}</div></div>`;
 };
 const flip = (t, label) => (t ? `<button type="button" class="switch" role="switch" aria-checked="${t.on}" data-act="set:${t.key}:${t.on ? 'off' : 'on'}"${t.gone ? ' disabled' : ''}><span>${label}</span><i><b>${t.on ? 'on' : 'off'}</b></i></button>` : '');
-const card = (title, d, now, note, toggle) => `<section class="card"><h2>${title}</h2>
-  ${d ? ring(d, `${title} temperature`, `<span>${note}</span><strong>${deg(d.value)}</strong><span>${deg(now)} now</span>`) : `<div class="read only"><strong>${deg(now)}</strong><span>now</span></div>`}
+const card = (title, { dial: d, now, status }, toggle, extra = '') => `<section class="card"><h2>${title}</h2>${extra ? `<p class="cost">${esc(extra)}</p>` : ''}
+  ${d ? ring(d, `${title} temperature`, `<strong>${deg(now)}</strong><span class="status${d.turning ? ' turning' : ''}">${status}</span>`) : `<div class="read only"><strong>${deg(now)}</strong><span>now</span></div>`}
   ${d ? `<div class="steps"><button ${stepAttrs(d, -d.step, `${title} cooler`)}>−</button><button ${stepAttrs(d, d.step, `${title} warmer`)}>+</button></div>` : ''}${toggle}</section>`;
 
 function chart(e, sel) {
@@ -49,7 +49,6 @@ export function blueprint(h, sel) {
   const [main, small] = h.houses;
   const [ground, up, cottage, spa] = h.zones;
   const e = h.energy, p = picked(e, sel), [w, wu] = watts(e.watts);
-  const state = (x) => (x.off ? 'off' : x.heating ? 'heating to' : 'set to');
   return `<div class="blueprint">
   <header><h1>${clock(h.now)}</h1><p>${day(h.now)}${h.outdoor == null ? '' : `<br>${deg(h.outdoor)} outside`}</p>
     <button type="button" class="alloff" data-act="alloff"${h.anyLight ? '' : ' disabled'}>All lights off</button>${chrome('Blueprint')}</header>
@@ -60,9 +59,9 @@ export function blueprint(h, sel) {
       <svg class="basin${h.tub.heat?.on ? ' hot' : ''}" viewBox="0 0 200 96" aria-hidden="true"><g class="steam"><path d="M72 26c-8-8 8-12 0-22M100 26c-8-8 8-12 0-22M128 26c-8-8 8-12 0-22"/></g><path d="M18 34H182L170 95H30Z"/><path d="M22 50q9-6 18 0t18 0 18 0 18 0 18 0 18 0 18 0 18 0 14-1"/><path d="M56 58L60 95M100 58V95M144 58L140 95"/></svg></div>
   </div>
   <div class="cards">
-    ${card('Main house', main.dial, main.now, state(main), flip(main.boost, 'Extra heating'))}
-    ${card('Small house', small.dial, small.now, state(small), flip(small.boost, 'Extra heating'))}
-    ${card('Hot tub', h.tub.dial, h.tub.now, 'set to', flip(h.tub.heat, 'Heat up'))}
+    ${card('Main house', main, flip(main.boost, 'Extra heating'))}
+    ${card('Small house', small, flip(small.boost, 'Extra heating'))}
+    ${card('Hot tub', h.tub, flip(h.tub.heat, 'Heat up'), tubCost(e, sel))}
     <section class="card power"><h2>Electricity</h2>
       <div class="figures"><p><strong>${w}</strong> ${wu}</p><p><strong>${money(sel == null ? e.price ?? p.price : p.price)}</strong> ${esc(e.unit)}${sel == null ? '' : ` at ${hh(sel)}`}</p></div>
       ${chart(e, sel)}

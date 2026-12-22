@@ -9,7 +9,8 @@
 
 .rams .units, .rams .banks { border-top: 1px solid var(--line); display: grid; }
 .rams .unit { position: relative; padding: .75rem 1rem 0; display: flex; flex-direction: column; min-width: 0; }
-.rams .read { display: flex; align-items: baseline; gap: .625rem; margin-top: .25rem; }
+.rams .read { display: grid; gap: .25rem; margin-top: .25rem; }
+.rams .turning { font-size: 1.375rem; }
 .rams strong { font-weight: 400; font-size: 2.75rem; line-height: 1; letter-spacing: -.04em; }
 .rams .dial { width: 13.5rem; margin: auto; border-radius: 50%; }
 .rams .ticks { stroke: #111; stroke-width: 1.5; }
@@ -43,11 +44,11 @@
 .rams .lights { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: 1rem .5rem; margin-top: .875rem; }
 .rams .light { display: grid; justify-items: center; align-content: start; text-align: center; }
 .rams .light svg { width: 4rem; margin-bottom: .5rem; }
-.rams .light circle { fill: transparent; stroke: #111; stroke-width: 1.5; transition: fill .15s; }
+.rams .light circle { fill: #dededa; stroke: transparent; stroke-width: 2.5; transition: fill .15s; }
 .rams .light line { stroke: #111; stroke-width: 4; }
-.rams .light.on circle { fill: #0c0c0c; } .rams .light.on line { stroke: #fff; }
+.rams .light.on circle { fill: var(--tint); stroke: #111; }
 .rams .light .state { color: #5d5d5a; margin-top: .125rem; }
-.rams .light:disabled circle { stroke-dasharray: 4 4; }
+.rams .light:disabled circle { fill: none; stroke: #111; stroke-dasharray: 4 4; }
 
 .rams .unit + .unit, .rams .bank + .bank { border-top: 1px solid var(--line); }
 @media (min-width: 700px) {
