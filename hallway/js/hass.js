@@ -19,8 +19,8 @@ export class HassPanel {
 
   /** The `config:` part of this panel in configuration.yaml, if there is one. */
   get config() {
-    const { lights, heaters, roles, alerts, names, normal } = this.el.panel?.config || {};
-    return lights || heaters || roles || alerts || names || normal != null ? { lights, heaters, roles, alerts, names, normal } : null;
+    const { lights, heaters, roles, alerts, names, normal, radio } = this.el.panel?.config || {};
+    return lights || heaters || roles || alerts || names || radio || normal != null ? { lights, heaters, roles, alerts, names, normal, radio } : null;
   }
 
   async entities(ids) {
@@ -69,7 +69,7 @@ function lampsIn(ids, states, seen = new Set()) {
 
 const PLAIN = ['unit_of_measurement', 'device_class', 'brightness', 'is_hue_group', 'temperature',
   'current_temperature', 'min_temp', 'max_temp', 'target_temp_step', 'preset_mode', 'hvac_action', 'hue_type',
-  'color_mode', 'color_temp_kelvin', 'min_color_temp_kelvin', 'max_color_temp_kelvin', 'rgb_color', 'hs_color', 'min', 'max', 'step', 'media_title', 'media_artist', 'media_album_name', 'media_duration', 'media_position', 'media_position_updated_at', 'entity_picture', 'volume_level'];
+  'color_mode', 'color_temp_kelvin', 'min_color_temp_kelvin', 'max_color_temp_kelvin', 'rgb_color', 'hs_color', 'min', 'max', 'step', 'media_title', 'media_channel', 'source', 'media_artist', 'media_album_name', 'media_duration', 'media_position', 'media_position_updated_at', 'entity_picture', 'volume_level'];
 const LISTS = ['hvac_modes', 'preset_modes', 'supported_color_modes', 'entity_id', 'options'];
 
 function fromState(s) {

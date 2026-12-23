@@ -94,7 +94,7 @@
 
 .rams .stack { position: absolute; right: 1rem; top: .75rem; display: grid; gap: .625rem; justify-items: center; }
 .rams .stack > * { position: static; }
-.rams .eco.on i { background: #3f8f5b; }
+.rams .eco.on i { background: #736b1e; }
 /* Two houses in one column. */
 .rams .shared { display: grid; grid-auto-rows: 1fr; min-width: 0; }
 .rams .shared .unit { padding-bottom: 1rem; }
@@ -109,8 +109,22 @@
 .rams .song { margin-top: .5rem; min-height: 5rem; align-content: start; }
 .rams .song strong { font-size: 1.375rem; line-height: 1.1; letter-spacing: -.02em; }
 .rams .song span { color: #5d5d5a; }
-.rams .lp { width: min(100%, 14.5rem); margin: auto; --label: #fbfbf9; --hole: #fbfbf9; --arm: #a9a9a4; }
+.rams .lp { width: min(100%, 14.5rem); margin: auto; --label: #fbfbf9; --hole: #fbfbf9; }
 .rams .music .keys { justify-content: space-evenly; align-items: center; }
 .rams .keys .play { width: 3rem; height: 3rem; border-radius: 50%; background: #0c0c0c; color: #fff; }
-.rams .pads button:disabled { opacity: .4; }
 .rams .shared .push { min-width: 0; } .rams .shared strong { font-size: 2.375rem; }
+
+.rams .playing { color: var(--orange); }
+.rams .swap { top: 0; text-transform: lowercase; }
+.rams .lp .sheen, .rams .lp .mark { display: none; }
+.rams .lp .groove { stroke-opacity: .09; }
+.rams .speaker { width: min(100%, 11rem); margin: auto; fill: #0c0c0c; }
+.rams .scale { margin: 0 -1rem .25rem; --needle: var(--orange); }
+.rams .fader { display: flex; align-items: center; margin: .5rem -1rem 0; padding: 0 .25rem; height: 5.8125rem; border-top: 1px solid var(--line); }
+.rams .fader button { flex: none; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; }
+.rams .fader button:disabled { opacity: .35; }
+.rams .fader .pm { width: .75rem; fill: none; stroke: currentColor; stroke-width: 2.5; }
+.rams .track { position: relative; flex: 1; height: 2.75rem; margin: 0 1rem; }
+.rams .track::before { content: ""; position: absolute; inset: calc(50% - .1875rem) -1rem; border-radius: .1875rem; background: #dededa; }
+.rams .track i { position: absolute; top: 50%; width: 1.875rem; height: 1.875rem; translate: -50% -50%; border-radius: 50%; background: #0c0c0c; }
+.rams .music:has(.scale) .song strong { font-size: 2.75rem; line-height: 1; letter-spacing: -.04em; -webkit-line-clamp: 1; }

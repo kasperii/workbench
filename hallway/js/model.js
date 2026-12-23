@@ -146,7 +146,7 @@ export function guess(entities) {
  */
 export function configured(entities, config = {}) {
   const plan = guess(entities);
-  for (const k of ['lights', 'heaters', 'roles', 'alerts', 'names']) if (config[k]) plan[k] = { ...config[k] };
+  for (const k of ['lights', 'heaters', 'roles', 'alerts', 'names', 'radio']) if (config[k]) plan[k] = { ...config[k] };
   plan.normal = config.normal ?? 0; // the offset that counts as normal heat
   if (config.lights) {
     for (const e of entities.filter(isGroup)) {
@@ -214,10 +214,11 @@ export function hourlyPrices(e) {
 
 /**
  * @param pending what has been asked for but not confirmed yet, so the panel answers at once
+ * @param tuner   {view: 'radio' or 'record' if chosen, last: the station last tuned to}
  * @param open    zones showing their single lights instead of groups
  * @param log     hourly {w: [sum, count], p: price} kept by the panel itself
  */
-export function build(entities, plan, pending = new Map(), log = {}, now = Date.now(), open = new Set()) {
+export function build(entities, plan, pending = new Map(), log = {}, now = Date.now(), open = new Set(), tuner = {}) {
   const by = new Map(entities.map((e) => [e.id, e]));
   const role = (r) => by.get(plan.roles[r]);
   const ask = (key, real) => (pending.has(key) ? pending.get(key).value : real);
@@ -319,6 +320,17 @@ export function build(entities, plan, pending = new Map(), log = {}, now = Date.
     realVolume: Math.round((player.a.volume_level ?? 0) * 100), volume: ask('volume', Math.round((player.a.volume_level ?? 0) * 100)),
     turning: pending.has('volume'),
   };
+  if (music) {
+    // Stations are names with something the speaker can play. A stream has no length, a song has.
+    const live = !(player.a.media_duration > 0) && ['playing', 'paused', 'buffering'].includes(player.state);
+    const says = `${player.a.media_channel || ''} ${player.a.source || ''} ${player.a.media_title || ''}`.toLowerCase();
+    music.stations = Object.entries(plan.radio || {}).map(([name, media]) => ({ name, media: String(media) }));
+    const known = music.stations.findIndex((s) => says.includes(s.name.toLowerCase()));
+    const last = music.stations.findIndex((s) => s.name === tuner.last);
+    music.live = live && music.stations.length > 0;
+    music.station = ask('station', Math.max(0, known >= 0 && live ? known : last));
+    music.radio = music.stations.length > 0 && (tuner.view ? tuner.view === 'radio' : live);
+  }
   const outdoor = role('outdoor');
   const sauna = role('sauna');
   const hot = sauna && !gone(sauna) && (num(sauna.state) == null ? sauna.state !== 'off' : num(sauna.state) * (/^kw$/i.test(unit(sauna)) ? 1000 : 1) > 100);
@@ -370,6 +382,12 @@ export function shift(dial, value) {
       : { action: `${domain(e)}.set_temperature`, id: e.id, data: { temperature: to } };
   });
 }
+
+/** Plays a station: a Sonos favourite (FV:2/31), a Radio Browser station or the address of a stream. */
+export const tune = (m, i) => {
+  const { media } = m.stations[i];
+  return { action: 'media_player.play_media', id: m.id, data: { media_content_type: media.startsWith('FV:') ? 'favorite_item_id' : 'music', media_content_id: media } };
+};
 
 export function switchCommand(t, on) {
   const e = t.entity;

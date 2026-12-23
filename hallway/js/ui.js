@@ -75,11 +75,25 @@ export const modes = (t, label, face = (m) => esc(m.label)) => `<div class="mode
 const SKIP = 'M3 4L12 10L3 16ZM13 4H16V16H13Z';
 const safeUrl = (u) => u.replace(/["'()\\\s<>]/g, encodeURIComponent).replace(/['()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
 /** A record that turns while music plays, with the cover as its label. The arm follows the song inwards. */
-export const record = (m, cover = true) => `<button type="button" class="lp${m.playing ? ' on' : ''}" data-act="music:toggle" tabindex="-1" aria-hidden="true">
+export const record = (m, { cover = true, arm = true } = {}) => `<button type="button" class="lp${m.playing ? ' on' : ''}" data-act="music:toggle" tabindex="-1" aria-hidden="true">
   <span class="disc"><svg viewBox="0 0 200 200"><circle class="vinyl" cx="100" cy="100" r="98"/>${[89, 80, 71, 62, 53].map((r) => `<circle class="groove" cx="100" cy="100" r="${r}"/>`).join('')}<path class="sheen" d="M100 100L62 14A94 94 0 0 1 100 6ZM100 100L138 186A94 94 0 0 1 100 194Z"/><circle class="label" cx="100" cy="100" r="37"/><path class="mark" d="M100 71V80"/></svg>${cover && m.art ? `<i style="background-image:url('${esc(safeUrl(m.art))}')"></i>` : ''}<b></b></span>
-  <svg class="arm" viewBox="0 0 200 200"><g style="transform:rotate(${(m.title ? 3.3 + 27.6 * (m.through ?? 0) : -10).toFixed(1)}deg)"><path d="M192 22V112"/><path class="head" d="M192 108V127"/></g><circle cx="192" cy="22" r="8"/></svg></button>`;
+  ${arm ? `<svg class="arm" viewBox="0 0 200 200"><g style="transform:rotate(${(m.title ? 3.3 + 27.6 * (m.through ?? 0) : -10).toFixed(1)}deg)"><path d="M192 22V112"/><path class="head" d="M192 108V127"/></g><circle cx="192" cy="22" r="8"/></svg>` : ''}</button>`;
 /** What is playing. Changing the volume shows it in place of the band for a moment. */
-export const song = (m, album = false) => `<div class="song"><strong>${esc(m.title || (m.playing ? 'Playing' : 'Nothing playing'))}</strong><span>${esc(m.turning ? `Volume ${m.volume}%` : m.artist || m.name)}</span>${album && m.album ? `<span>${esc(m.album)}</span>` : ''}</div>`;
+export const song = (m, album = false) => (m.radio ? `<div class="song"><strong>${esc(m.stations[m.station].name)}</strong><span>${esc(m.turning ? `Volume ${m.volume}%` : m.live && m.playing ? [m.title, m.artist].filter((x) => x && x !== m.stations[m.station].name).join(', ') || 'On air' : 'Drag the scale or press play')}</span></div>` : `<div class="song"><strong>${esc(m.title || (m.playing ? 'Playing' : 'Nothing playing'))}</strong><span>${esc(m.turning ? `Volume ${m.volume}%` : m.artist || m.name)}</span>${album && m.album ? `<span>${esc(m.album)}</span>` : ''}</div>`);
+/** Swaps between the record and the radio, for homes that have stations. */
+export const swap = (m) => (m.stations.length ? `<button type="button" class="swap" data-act="music:view"><span>${m.radio ? 'Record' : 'Radio'}</span></button>` : '');
+const GAP = 5.5; // rem between stations
+/** A tuning scale that slides under a fixed needle. */
+export const scale = (m) => {
+  const n = m.stations.length, wide = n * GAP;
+  return `<div class="scale" role="slider" tabindex="0" aria-label="Station" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${m.station}" aria-valuetext="${esc(m.stations[m.station].name)}" data-range="station" data-mode="tune" data-min="0" data-max="${n - 1}" data-step="1" data-value="${m.station}">
+  <div class="band" style="width:${wide}rem;transform:translateX(${(-GAP * (m.station + 0.5)).toFixed(2)}rem)"><svg viewBox="0 0 ${n * 100} 50" preserveAspectRatio="none" aria-hidden="true">${Array.from({ length: n * 10 + 1 }, (_, i) => `<path d="M${i * 10} 50V${i % 10 === 5 ? 0 : i % 5 === 0 ? 14 : 24}"/>`).join('')}</svg>
+  ${m.stations.map((s, i) => `<span${i === m.station ? ' class="here"' : ''}>${esc(s.name)}</span>`).join('')}</div><i></i></div>`;
+};
+/** Volume as a slider. It moves with the finger rather than jumping to it, so a touch is never suddenly loud. */
+export const slider = (m) => `<div class="fader">${volume(m, -4, minus, 'Quieter')}
+  <div class="track" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${m.volume}" data-range="volume" data-mode="slide" data-min="0" data-max="100" data-step="1" data-value="${m.volume}"><i style="left:${m.volume}%"></i></div>
+  ${volume(m, 4, plus, 'Louder')}</div>`;
 export const volume = (m, by, face, label) => `<button type="button" data-act="volume:${by}" aria-label="${label}"${(by < 0 ? m.volume <= 0 : m.volume >= 100) ? ' disabled' : ''}>${face}</button>`;
 /** Play and skip, with the volume at either end unless it has its own place. */
 export const keys = (m, loud = true) => `<div class="keys" role="group" aria-label="${esc(m.name)}">
@@ -172,6 +186,8 @@ export function gestures(root, { act, range, hold }) {
     if (el.dataset.mode === 'dial' && e.pointerType === 'touch' && !('fits' in document.documentElement.dataset) && !e.target.closest('.grip, dialog')) return;
     const r = el.getBoundingClientRect();
     drag = { ...read(el), id: e.pointerId, x: e.clientX, cx: r.left + r.width / 2, cy: r.top + r.height / 2, radius: r.width / 2, moved: false, el };
+    // How far a finger travels from one end to the other.
+    drag.px = drag.mode === 'slide' ? r.width : drag.mode === 'tune' ? -(drag.max - drag.min) * GAP * parseFloat(getComputedStyle(document.documentElement).fontSize) : 180;
     drag.raw = drag.value;
     drag.last = around(e, drag);
     if (drag.mode === 'wheel') {
@@ -180,19 +196,19 @@ export function gestures(root, { act, range, hold }) {
       drag.value = onWheel(e, drag);
       range(drag.key, drag.value, false);
     } else if (drag.mode === 'dial') el.setPointerCapture(e.pointerId);
-    else press = setTimeout(() => { const { key } = drag; drag = null; swallow = true; hold(key); }, 500);
+    else if (drag.mode === 'x') press = setTimeout(() => { const { key } = drag; drag = null; swallow = true; hold(key); }, 500);
   });
   root.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     if (drag.mode === 'wheel') { drag.value = onWheel(e, drag); range(drag.key, drag.value, false); return; }
     let next;
-    if (drag.mode === 'x') {
+    if (drag.mode !== 'dial') {
       const dx = e.clientX - drag.x;
       if (!drag.moved && Math.abs(dx) < 10) return;
       clearTimeout(press);
       if (!drag.moved) drag.el.setPointerCapture(e.pointerId);
       drag.moved = true;
-      next = snap(drag, drag.raw + (dx / 180) * (drag.max - drag.min));
+      next = snap(drag, drag.raw + (dx / (drag.px || 1)) * (drag.max - drag.min));
     } else {
       const a = around(e, drag);
       const turn = ((a - drag.last + 540) % 360) - 180;
@@ -209,7 +225,7 @@ export function gestures(root, { act, range, hold }) {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
-    if (d.moved) { swallow = d.mode === 'x'; range(d.key, d.value, true); }
+    if (d.moved) { swallow = d.mode !== 'dial'; range(d.key, d.value, true); }
   };
   root.addEventListener('pointerup', end);
   root.addEventListener('pointercancel', end);

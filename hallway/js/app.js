@@ -1,6 +1,6 @@
 import { HassPanel, host } from './hass.js';
-import { Demo, HEATERS } from './demo.js';
-import { HOUSES, PLACES, ROLES, build, configured, fits, isAlert, isHeater, placeOf, sameTint, hourOf, isGroup, shift, switchCommand, wanted } from './model.js';
+import { Demo, HEATERS, RADIO } from './demo.js';
+import { HOUSES, PLACES, ROLES, build, configured, fits, isAlert, isHeater, placeOf, sameTint, tune, hourOf, isGroup, shift, switchCommand, wanted } from './model.js';
 import { clock, esc, gestures, patch } from './ui.js';
 import { panton, pantonPick } from './panton.js';
 import { blueprint, blueprintPick } from './blueprint.js';
@@ -23,6 +23,7 @@ let style = STYLES[asked] ? asked : store.get('style', 'panton');
 if (!STYLES[style]) style = 'panton';
 let picking = ''; // the light whose colour is being chosen
 let pickMode = 'white';
+const tuner = { view: '', last: store.get('station', '') };
 const open = new Set(); // zones showing their single lights
 let transport = null, plan = null, entities = [], home = null;
 let log = store.get('log', {});
@@ -38,7 +39,7 @@ function draw() {
   if (!plan) return;
   const now = Date.now();
   for (const [k, p] of pending) if (p.until < now) pending.delete(k);
-  home = build(entities, plan, pending, demo ? demoLog() : log, now, open);
+  home = build(entities, plan, pending, demo ? demoLog() : log, now, open, tuner);
   patch(app, STYLES[style](home, sel));
   if (picking) {
     const l = allLights().find((x) => x.key === picking);
@@ -157,8 +158,20 @@ function range(key, value, done) {
     if (value) lastPct.set(key, value);
     return ask(key, value, lightCommand(l.id, value, true), 150);
   }
+  if (key === 'volume') return ask(key, value, () => [{ action: 'media_player.volume_set', id: home.music.id, data: { volume_level: value / 100 } }], 200);
+  if (key === 'station') return station(value);
   const d = dialFor(key);
   ask(key, value, () => shift(d, value), 600);
+}
+
+/** Tunes in, after a moment, so that passing a station on the way to another does not start it. */
+function station(i) {
+  const m = home.music, to = Math.min(m.stations.length - 1, Math.max(0, i));
+  tuner.view = 'radio';
+  tuner.last = m.stations[to].name;
+  store.set('station', tuner.last);
+  pending.set('music', { value: true, until: Date.now() + 15000 });
+  ask('station', to, () => [tune(m, to)], 500);
 }
 
 function act(name) {
@@ -179,14 +192,16 @@ function act(name) {
     const m = t.modes[+b];
     if (!m.on) ask(a, m.value, () => [switchCommand(t, m.value)]);
   } else if (what === 'music') {
-    const { id, playing } = home.music;
+    const { id, playing, radio, live, station: at } = home.music;
     const send = (service) => () => [{ action: `media_player.${service}`, id, data: {} }];
-    if (a === 'toggle') ask('music', !playing, send(playing ? 'media_pause' : 'media_play'));
+    if (a === 'view') { tuner.view = radio ? 'record' : 'radio'; draw(); }
+    else if (radio && a !== 'toggle') station(at + (a === 'next' ? 1 : -1));
+    else if (radio && !(playing && live)) station(at);
+    else if (live && playing) ask('music', false, send('media_stop')); // a stream cannot be paused
+    else if (a === 'toggle') ask('music', !playing, send(playing ? 'media_pause' : 'media_play'));
     else ask('skip', a, send(a === 'next' ? 'media_next_track' : 'media_previous_track'));
   } else if (what === 'volume') {
-    const { id, volume } = home.music;
-    const to = Math.min(100, Math.max(0, volume + Number(a)));
-    ask('volume', to, () => [{ action: 'media_player.volume_set', id, data: { volume_level: to / 100 } }], 200);
+    range('volume', Math.min(100, Math.max(0, home.music.volume + Number(a))), true);
   } else if (what === 'step') {
     // step:house:main:0.5 or step:tub:-0.5
     const key = c === undefined ? a : `${a}:${b}`;
@@ -300,7 +315,7 @@ sheet.addEventListener('submit', async (e) => {
   e.preventDefault();
   const data = new FormData(e.target);
   if (e.target.id === 'plan') {
-    const next = { lights: {}, heaters: {}, roles: {}, alerts: {}, names: plan.names || {}, normal: plan.normal || 0, from: plan.from || '' };
+    const next = { lights: {}, heaters: {}, roles: {}, alerts: {}, names: plan.names || {}, normal: plan.normal || 0, radio: plan.radio || {}, from: plan.from || '' };
     for (const [name, value] of data) {
       const i = name.indexOf('|');
       next[name.slice(0, i)][name.slice(i + 1)] = value;
@@ -334,6 +349,6 @@ if (inside) {
 } else {
   transport = new Demo();
   entities = await transport.entities();
-  plan = configured(entities, { heaters: HEATERS });
+  plan = configured(entities, { heaters: HEATERS, radio: RADIO });
   draw();
 }

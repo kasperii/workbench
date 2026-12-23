@@ -1,4 +1,4 @@
-import { angle, chrome, cheapText, clock, grip, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, inkOn, keys, lightName, lightState, minus, modes, money, noteLine, pickTabs, picked, plus, polar, reading, record, song, stepAttrs, ticks, tintCss, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, inkOn, keys, lightName, lightState, minus, modes, money, noteLine, pickTabs, picked, plus, polar, reading, record, scale, song, stepAttrs, swap, ticks, tintCss, watts, hh } from './ui.js';
 
 // Blocks of flat colour. Lights are concentric circles: the inner disc grows with brightness
 // and has the colour of the light.
@@ -67,7 +67,7 @@ export function panton(h, sel) {
         ${h.tub.heat ? `<div class="extra">${h.tub.heat.modes ? '' : '<h3>Heat up</h3>'}${onoff(h.tub.heat, 'Hot tub heating')}${tubCost(e, sel) ? `<p class="cost">${esc(tubCost(e, sel))} to heat</p>` : ''}</div>` : ''}</div>
       ${spa.lights.length ? lights(spa) : ''}</section>
     ${out.lights.length ? `<section class="block sand">${zoneTitle(out)}${lights(out)}</section>` : ''}
-    ${h.music ? `<section class="block teal" aria-label="${esc(h.music.name)}">${record(h.music)}<div class="side">${song(h.music)}${keys(h.music)}</div></section>` : ''}
+    ${h.music ? `<section class="block teal${h.music.radio ? ' radio' : ''}" aria-label="${esc(h.music.name)}">${h.music.radio ? '' : record(h.music)}<div class="side">${swap(h.music)}${song(h.music)}${h.music.radio ? scale(h.music) : ''}${keys(h.music)}</div></section>` : ''}
   </div></div>`;
 }
 

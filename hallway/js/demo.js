@@ -17,10 +17,12 @@ const sensor = (id, name, state, unit, device_class, extra = {}) => ({
 });
 
 const SONGS = [['Blue in Green', 'Miles Davis', 'Kind of Blue'], ['Take Five', 'The Dave Brubeck Quartet', 'Time Out'], ['Dancing Queen', 'ABBA', 'Arrival']]
-  .map(([media_title, media_artist, media_album_name]) => ({ media_title, media_artist, media_album_name }));
+  .map(([media_title, media_artist, media_album_name], i) => ({ media_title, media_artist, media_album_name, media_duration: 240, entity_picture: new URL(`../covers/${i + 1}.svg`, import.meta.url).pathname }));
 const PRICES = [0.62, 0.55, 0.48, 0.44, 0.47, 0.58, 0.96, 1.62, 1.88, 1.54, 1.21, 1.08, 0.99, 0.97, 1.12, 1.43, 1.97, 2.34, 2.12, 1.66, 1.24, 0.98, 0.81, 0.7];
 const USE = [1.1, 1, 1, 0.9, 1, 1.3, 2.4, 3.1, 2.2, 1.6, 1.4, 1.5, 1.9, 1.5, 1.4, 1.7, 2.8, 3.9, 4.2, 3.3, 2.6, 2.2, 1.7, 1.3];
 
+/** Stations for the tuning scale; in the demo they make no sound. */
+export const RADIO = { P1: 'P1', P2: 'P2', P3: 'P3', P4: 'P4', Jazz: 'Jazz', Classical: 'Classical' };
 /** What the demo home puts in configuration.yaml: the numbers that steer heating are never guessed. */
 export const HEATERS = { 'number.heat_pump_offset': 'main', 'input_number.tub_target': 'spa' };
 
@@ -55,7 +57,7 @@ export class Demo {
       sensor('cottage_temperature', 'Small house temperature', 6.5, '°C', 'temperature'),
       sensor('studio_temperature', 'Small house 2 temperature', 17.5, '°C', 'temperature'),
       { id: 'input_boolean.eco', name: 'Eco mode', area: '', floor: '', state: 'off', a: {} },
-      { id: 'media_player.speaker', name: 'Speaker', area: '', floor: '', state: 'playing', a: { ...SONGS[0], media_duration: 240, media_position: 60, media_position_updated_at: new Date().toISOString(), volume_level: 0.24 } },
+      { id: 'media_player.speaker', name: 'Speaker', area: '', floor: '', state: 'playing', a: { ...SONGS[0], media_position: 60, media_position_updated_at: new Date().toISOString(), volume_level: 0.24 } },
       sensor('tub_temperature', 'Hot tub temperature', 34, '°C', 'temperature'),
       { id: 'input_number.tub_target', name: 'Hot tub target', area: '', floor: 'Spa', state: '38', a: { min: 30, max: 45, step: 0.5, unit_of_measurement: '°C' } },
       { id: 'input_select.tub_mode', name: 'Hot tub mode', area: '', floor: 'Spa', state: 'Heating', a: { options: ['Off', 'Pump', 'Heating'] } },
@@ -103,7 +105,15 @@ export class Demo {
         if (data.hs_color) Object.assign(e.a, { color_mode: 'xy', hs_color: data.hs_color });
       }
     }
-    if (service === 'media_play') e.state = 'playing';
+    if (service === 'play_media') {
+      e.state = 'playing';
+      e.a = { volume_level: e.a.volume_level, media_channel: data.media_content_id };
+    }
+    if (service === 'media_stop') e.state = 'idle';
+    if (service === 'media_play' || service === 'media_next_track' || service === 'media_previous_track') {
+      e.state = 'playing';
+      if (!e.a.media_duration) Object.assign(e.a, SONGS[0], { media_position: 0, media_position_updated_at: new Date().toISOString(), media_channel: undefined });
+    }
     if (service === 'media_pause') e.state = 'paused';
     if (service === 'media_next_track' || service === 'media_previous_track') Object.assign(e.a, SONGS[(SONGS.findIndex((s) => s.media_title === e.a.media_title) + (service === 'media_next_track' ? 1 : SONGS.length - 1)) % SONGS.length], { media_position: 0, media_position_updated_at: new Date().toISOString() });
     if (service === 'volume_set') e.a.volume_level = data.volume_level;
