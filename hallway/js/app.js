@@ -289,7 +289,7 @@ sheet.addEventListener('submit', async (e) => {
   e.preventDefault();
   const data = new FormData(e.target);
   if (e.target.id === 'plan') {
-    const next = { lights: {}, heaters: {}, roles: {}, alerts: {}, names: plan.names || {}, from: plan.from || '' };
+    const next = { lights: {}, heaters: {}, roles: {}, alerts: {}, names: plan.names || {}, normal: plan.normal || 0, from: plan.from || '' };
     for (const [name, value] of data) {
       const i = name.indexOf('|');
       next[name.slice(0, i)][name.slice(i + 1)] = value;

@@ -20,8 +20,8 @@ const isNumber = (e) => ['number', 'input_number'].includes(domain(e));
 const isThermostat = (e) => ['climate', 'water_heater'].includes(domain(e));
 /** Anything a dial can turn: a thermostat, a target temperature, or a heat pump's curve offset. */
 export const isHeater = (e) => isThermostat(e) || isNumber(e);
-/** A number that is not in degrees moves the heat pump's curve in steps: 0 is normal. */
-const isOffset = (e) => isNumber(e) && !unit(e).includes('°');
+/** A number that can go below zero and is not in degrees moves the heat pump's curve in steps. */
+const isOffset = (e) => isNumber(e) && !unit(e).includes('°') && e.a.min < 0;
 const isSelect = (e) => ['select', 'input_select'].includes(domain(e));
 const isSwitch = (e) => ['switch', 'input_boolean'].includes(domain(e));
 const HEATS = /heat|värm|manual|boost|^on$|^på$/i;
@@ -129,6 +129,7 @@ export function guess(entities) {
 export function configured(entities, config = {}) {
   const plan = guess(entities);
   for (const k of ['lights', 'heaters', 'roles', 'alerts', 'names']) if (config[k]) plan[k] = { ...config[k] };
+  plan.normal = config.normal ?? 0; // the offset that counts as normal heat
   if (config.lights) {
     for (const e of entities.filter(isGroup)) {
       const at = plan.lights[e.id];
@@ -166,8 +167,8 @@ function status(now, d, on) {
   if (!d) return '';
   const to = `${String(d.value)}°`;
   if (d.offset) {
-    const n = Math.abs(d.value);
-    return n ? `${n} ${n === 1 ? 'step' : 'steps'} ${d.value > 0 ? 'warmer' : 'cooler'}` : 'normal heat';
+    const by = snap(d.value - d.normal, d.step), n = Math.abs(by);
+    return n ? `${n} ${n === 1 ? 'step' : 'steps'} ${by > 0 ? 'warmer' : 'cooler'}` : 'normal heat';
   }
   if (!on) return `set to ${to}, heating off`;
   if (now == null) return `set to ${to}`;
@@ -243,13 +244,14 @@ export function build(entities, plan, pending = new Map(), log = {}, now = Date.
     const offset = !degrees.length;
     const set = offset ? live.slice(0, 1) : degrees;
     if (!set.length) return null;
-    if (offset) [lo, hi] = [-5, 5]; // further than this is for the heat pump's own menu
+    const normal = offset ? num(plan.normal) ?? 0 : 0;
+    if (offset) [lo, hi] = [normal - 5, normal + 5]; // further than this is for the heat pump's own menu
     const aims = set.map(aim);
     const step = Math.max(offset ? 0 : 0.5, ...aims.map((a) => a.step));
     const real = snap(aims.reduce((s, a) => s + a.value, 0) / set.length, step);
     const min = Math.min(real, Math.max(lo, ...aims.map((a) => a.min ?? lo)));
     const max = Math.max(real, Math.min(hi, ...aims.map((a) => a.max ?? hi)));
-    return { key, offset, unit: offset ? 'steps' : 'degrees', min, max, step, real, value: clamp(ask(key, real), min, max), turning: pending.has(key), heaters: set };
+    return { key, offset, normal, unit: offset ? 'steps' : 'degrees', min, max, step, real, value: clamp(ask(key, real), min, max), turning: pending.has(key), heaters: set };
   };
 
   const houses = HOUSES.slice(0, 3).map(([id, given]) => {

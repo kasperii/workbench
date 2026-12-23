@@ -6,9 +6,11 @@ function knob(d, label) {
   const span = d.max - d.min;
   const every = span > 14 ? 5 : 2;
   const marks = [];
-  for (let v = Math.ceil(d.min / every) * every; v <= d.max; v += every) {
+  // An offset is marked by its distance from normal.
+  const zero = d.normal || 0;
+  for (let v = Math.ceil((d.min - zero) / every) * every + zero; v <= d.max; v += every) {
     const [x, y] = polar(angle({ ...d, value: v }), 95);
-    marks.push(`<text x="${x}" y="${y}">${d.offset && v > 0 ? `+${v}` : String(v).replace('-', '−')}</text>`);
+    marks.push(`<text x="${x}" y="${y}">${d.offset && v > zero ? `+${v - zero}` : String(v - (d.offset ? zero : 0)).replace('-', '−')}</text>`);
   }
   const [x1, y1] = polar(angle(d), 40), [x2, y2] = polar(angle(d), 56);
   return `<div class="dial" ${dialAttrs(d, label)}><svg viewBox="-6 -4 212 196" aria-hidden="true"><g class="ticks">${ticks(Math.min(49, Math.round(span * 2) + 1), 73, 82)}</g>${marks.join('')}<circle class="cap" cx="100" cy="100" r="65"/><line class="hand" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/></svg>${grip((100 * (+x2 + 6)) / 212, (100 * (+y2 + 4)) / 196)}</div>`;

@@ -21,7 +21,7 @@
     st('sensor.nordpool', '1.2', { friendly_name: 'Nordpool', unit_of_measurement: 'SEK/kWh', raw_today: quarters, raw_tomorrow: [] }),
     st('sensor.house_power', '2.41', { friendly_name: 'House power', device_class: 'power', unit_of_measurement: 'kW' }),
     st('number.pump_curve_offset', '0', { friendly_name: 'Curve offset', min: -10, max: 10, step: 1 }),
-    st('input_number.cabin_target', '16', { friendly_name: 'Cabin target', min: 5, max: 25, step: 0.5, unit_of_measurement: '°C' }),
+    st('input_number.cabin_target', '16', { friendly_name: 'Cabin target', min: 5, max: 25, step: 0.5 }),
     st('input_select.spa_mode', 'Off', { friendly_name: 'Spa mode', options: ['Off', 'Pump', 'Heating'] }),
     st('switch.sauna_plug', 'off', { friendly_name: 'Sauna heater' }),
     st('binary_sensor.cellar', 'off', { friendly_name: 'Cellar <i>water</i>', device_class: 'moisture' }),
@@ -51,6 +51,7 @@
   window.wall = (id, state) => { states = { ...states, [id]: { ...states[id], state } }; push(); };
   // test/ha.html#config: settings that come from configuration.yaml.
   if (location.hash === '#config') el.panel = { config: {
+    normal: 3,
     names: { small2: 'Cabin <b>' },
     lights: { 'light.hue_kitchen': 'up/kitchen' },
     heaters: { 'number.pump_curve_offset': 'main', 'input_number.cabin_target': 'small2' },
