@@ -80,6 +80,8 @@ export const FLOORS = {
   },
 };
 
+FLOORS.out = { rooms: {} };
+
 /** Where a light with no recognisable room goes. */
 const REST = { ground: 'hall', up: 'hall', small: 'room', small2: 'room', spa: 'tub' };
 

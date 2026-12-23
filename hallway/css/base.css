@@ -85,3 +85,28 @@ svg { display: block; overflow: visible; }
 .note b { font-weight: inherit; }
 @media (max-width: 699px) { #app header { flex-wrap: wrap; } #app header .note { display: flex; order: 9; width: 100%; } }
 #app .none { font-size: 1.375rem; line-height: 1; letter-spacing: -.02em; }
+.keys { display: flex; }
+.keys button { display: grid; place-items: center; min-width: 2.75rem; height: 2.75rem; }
+.keys button:disabled { opacity: .4; }
+.keys svg { width: 1.125rem; }
+#app .keys svg:not(.pm) { fill: currentColor; stroke: none; }
+.keys .pm { fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* The record. One turn takes a little longer than on a real player, which is calmer on a wall. */
+.lp { position: relative; display: block; flex: none; aspect-ratio: 1; border-radius: 50%; }
+.disc { position: absolute; inset: 0; border-radius: 50%; animation: turn 3.6s linear infinite paused; }
+.lp.on .disc { animation-play-state: running; }
+.disc i { position: absolute; inset: 31.5%; border-radius: 50%; background: center / cover; }
+.disc b { position: absolute; inset: 48.25%; border-radius: 50%; background: var(--hole, #fff); }
+.arm { position: absolute; inset: 0; }
+#app .arm path { fill: none; stroke: var(--arm, #111); stroke-width: 3.5; }
+#app .arm .head { stroke-width: 9; }
+#app .arm circle { fill: var(--arm, #111); stroke: none; }
+.arm g { transform-origin: 192px 22px; transition: transform .6s ease-out; }
+.vinyl { fill: #0c0c0c; } .groove { fill: none; stroke: #fff; stroke-opacity: .16; } .sheen { fill: #fff; fill-opacity: .1; }
+.label { fill: var(--label, #fff); } .mark { stroke: #0c0c0c; stroke-width: 4; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .disc { animation: none; } }
+.song { display: grid; gap: .125rem; min-width: 0; }
+.song strong { font-weight: inherit; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.song span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

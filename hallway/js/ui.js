@@ -72,6 +72,23 @@ export const noteLine = (h) => (h.notes.length ? `<p class="note" role="status" 
 /** Buttons for something with more settings than on and off, such as Off, Pump and Heating. */
 export const modes = (t, label, face = (m) => esc(m.label)) => `<div class="modes" role="group" aria-label="${esc(label)}">${t.modes.map((m, i) => `<button type="button" data-act="mode:${t.key}:${i}" aria-pressed="${m.on}"${m.heats ? ' class="heats"' : ''}${t.gone ? ' disabled' : ''}>${face(m)}</button>`).join('')}</div>`;
 
+const SKIP = 'M3 4L12 10L3 16ZM13 4H16V16H13Z';
+const safeUrl = (u) => u.replace(/["'()\\\s<>]/g, encodeURIComponent).replace(/['()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+/** A record that turns while music plays, with the cover as its label. The arm follows the song inwards. */
+export const record = (m, cover = true) => `<button type="button" class="lp${m.playing ? ' on' : ''}" data-act="music:toggle" tabindex="-1" aria-hidden="true">
+  <span class="disc"><svg viewBox="0 0 200 200"><circle class="vinyl" cx="100" cy="100" r="98"/>${[89, 80, 71, 62, 53].map((r) => `<circle class="groove" cx="100" cy="100" r="${r}"/>`).join('')}<path class="sheen" d="M100 100L62 14A94 94 0 0 1 100 6ZM100 100L138 186A94 94 0 0 1 100 194Z"/><circle class="label" cx="100" cy="100" r="37"/><path class="mark" d="M100 71V80"/></svg>${cover && m.art ? `<i style="background-image:url('${esc(safeUrl(m.art))}')"></i>` : ''}<b></b></span>
+  <svg class="arm" viewBox="0 0 200 200"><g style="transform:rotate(${(m.title ? 3.3 + 27.6 * (m.through ?? 0) : -10).toFixed(1)}deg)"><path d="M192 22V112"/><path class="head" d="M192 108V127"/></g><circle cx="192" cy="22" r="8"/></svg></button>`;
+/** What is playing. Changing the volume shows it in place of the band for a moment. */
+export const song = (m, album = false) => `<div class="song"><strong>${esc(m.title || (m.playing ? 'Playing' : 'Nothing playing'))}</strong><span>${esc(m.turning ? `Volume ${m.volume}%` : m.artist || m.name)}</span>${album && m.album ? `<span>${esc(m.album)}</span>` : ''}</div>`;
+export const volume = (m, by, face, label) => `<button type="button" data-act="volume:${by}" aria-label="${label}"${(by < 0 ? m.volume <= 0 : m.volume >= 100) ? ' disabled' : ''}>${face}</button>`;
+/** Play and skip, with the volume at either end unless it has its own place. */
+export const keys = (m, loud = true) => `<div class="keys" role="group" aria-label="${esc(m.name)}">
+  ${loud ? volume(m, -4, minus, 'Quieter') : ''}
+  <button type="button" data-act="music:prev" aria-label="Previous"><svg viewBox="0 0 20 20" aria-hidden="true"><path transform="matrix(-1 0 0 1 20 0)" d="${SKIP}"/></svg></button>
+  <button type="button" data-act="music:toggle" class="play" aria-label="${m.playing ? 'Pause' : 'Play'}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${m.playing ? 'M4 3H8V17H4ZM12 3H16V17H12Z' : 'M5 3L17 10L5 17Z'}"/></svg></button>
+  <button type="button" data-act="music:next" aria-label="Next"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${SKIP}"/></svg></button>
+  ${loud ? volume(m, 4, plus, 'Louder') : ''}</div>`;
+
 const GEAR = Array.from({ length: 8 }, (_, i) => [[-14, 7.4], [-9, 10.2], [9, 10.2], [14, 7.4]].map(([a, r]) => polar(i * 45 + a, r, 12).join(' ')).join('L')).join('L');
 export const chrome = (name) => `<nav class="chrome" aria-label="Panel">
   <button type="button" data-act="style" title="Change design" aria-label="Change design, now ${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12Z"/><circle cx="12" cy="12" r="3.2"/></svg></button>

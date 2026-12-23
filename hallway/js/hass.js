@@ -30,7 +30,9 @@ export class HassPanel {
     return states.map((s) => {
       const entry = hass.entities?.[s.entity_id];
       const area = hass.areas?.[entry?.area_id ?? hass.devices?.[entry?.device_id]?.area_id];
-      return { ...fromState(s), area: area?.name || '', floor: hass.floors?.[area?.floor_id]?.name || '' };
+      const one = fromState(s);
+      if (one.a.entity_id) one.a.entity_id = lampsIn(one.a.entity_id, hass.states);
+      return { ...one, area: area?.name || '', floor: hass.floors?.[area?.floor_id]?.name || '' };
     });
   }
 
@@ -40,7 +42,7 @@ export class HassPanel {
   }
 }
 
-const DOMAINS = ['light', 'climate', 'water_heater', 'switch', 'input_boolean', 'weather'];
+const DOMAINS = ['light', 'climate', 'water_heater', 'switch', 'input_boolean', 'weather', 'media_player'];
 const ALERTS = ['moisture', 'smoke', 'carbon_monoxide', 'gas', 'cold', 'heat', 'problem', 'safety', 'battery'];
 const CLASSES = ['temperature', 'power', 'energy'];
 
@@ -55,9 +57,19 @@ function useful(s) {
     && (CLASSES.includes(a.device_class) || /\/kwh/i.test(a.unit_of_measurement || '')));
 }
 
+/** The lamps in a group. A group may hold other groups. */
+function lampsIn(ids, states, seen = new Set()) {
+  return ids.flatMap((id) => {
+    if (seen.has(id)) return [];
+    seen.add(id);
+    const inner = states[id]?.attributes.entity_id;
+    return inner?.length ? lampsIn(inner, states, seen) : [id];
+  });
+}
+
 const PLAIN = ['unit_of_measurement', 'device_class', 'brightness', 'is_hue_group', 'temperature',
   'current_temperature', 'min_temp', 'max_temp', 'target_temp_step', 'preset_mode', 'hvac_action', 'hue_type',
-  'color_mode', 'color_temp_kelvin', 'min_color_temp_kelvin', 'max_color_temp_kelvin', 'rgb_color', 'hs_color', 'min', 'max', 'step'];
+  'color_mode', 'color_temp_kelvin', 'min_color_temp_kelvin', 'max_color_temp_kelvin', 'rgb_color', 'hs_color', 'min', 'max', 'step', 'media_title', 'media_artist', 'media_album_name', 'media_duration', 'media_position', 'media_position_updated_at', 'entity_picture', 'volume_level'];
 const LISTS = ['hvac_modes', 'preset_modes', 'supported_color_modes', 'entity_id', 'options'];
 
 function fromState(s) {

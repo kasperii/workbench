@@ -3,15 +3,16 @@
 import { FLOORS, floorOf, roomIn } from './plan.js';
 
 export const ZONES = [
-  ['ground', 'Ground floor'], ['up', 'Upper floor'], ['small', 'Small house'], ['small2', 'Small house 2'], ['spa', 'Hot tub & sauna'],
+  ['ground', 'Ground floor'], ['up', 'Upper floor'], ['small', 'Small house'], ['small2', 'Small house 2'], ['spa', 'Hot tub & sauna'], ['out', 'Outdoors'],
 ];
 export const HOUSES = [['main', 'Main house'], ['small', 'Small house'], ['small2', 'Small house 2'], ['spa', 'Hot tub']];
 export const ROLES = [
-  ['boostMain', 'Extra heating, main house'], ['boostSmall', 'Extra heating, small house'], ['boostSmall2', 'Extra heating, small house 2'],
+  ['eco', 'Eco mode, main house'], ['boostMain', 'Extra heating, main house'],
+  ['boostSmall', 'Heating, small house'], ['boostSmall2', 'Heating, small house 2'],
   ['tempMain', 'Temperature, main house'], ['tempSmall', 'Temperature, small house'], ['tempSmall2', 'Temperature, small house 2'],
   ['tubHeat', 'Hot tub heating'], ['tubTemp', 'Hot tub temperature'], ['sauna', 'Sauna heater (only shown, never switched)'],
   ['outdoor', 'Outdoor temperature'], ['power', 'Electricity use now'],
-  ['energyToday', 'Electricity use today'], ['price', 'Electricity price'],
+  ['music', 'Music'], ['energyToday', 'Electricity use today'], ['price', 'Electricity price'],
 ];
 
 const domain = (e) => e.id.split('.')[0];
@@ -30,6 +31,8 @@ const canBoost = (e) => (e.a.preset_modes || []).includes('boost');
 
 /** Which entities can fill a role; used for the menus and for guessing. */
 export const fits = {
+  eco: isSwitch,
+  music: (e) => domain(e) === 'media_player',
   boostMain: (e) => isSwitch(e) || isSelect(e) || canBoost(e),
   boostSmall: (e) => isSwitch(e) || isSelect(e) || canBoost(e),
   boostSmall2: (e) => isSwitch(e) || isSelect(e) || canBoost(e),
@@ -51,11 +54,12 @@ const SAUNA = /sauna|bastu/;
 /** Things worth a line at the top of the panel, and the ones shown without being asked for. */
 const URGENT = ['moisture', 'smoke', 'carbon_monoxide', 'gas'];
 export const isAlert = (e) => domain(e) === 'binary_sensor' && [...URGENT, 'cold', 'heat', 'problem', 'safety', 'battery'].includes(e.a.device_class);
+const OUT = /outdoor|outside|utomhus|\bute\b|facade|fasad|parking|parkering|garden|trädgård|garage|carport|driveway|uppfart/;
 const words = (e) => `${e.floor} ${e.area} ${e.name} ${e.id.split('.')[1].replaceAll('_', ' ')}`.toLowerCase();
 
 function zoneOf(e) {
   const w = words(e);
-  return SPA.test(w) ? 'spa' : SMALL2.test(w) ? 'small2' : SMALL.test(w) ? 'small' : UP.test(w) ? 'up' : GROUND.test(w) ? 'ground' : floorOf(w) || 'ground';
+  return SPA.test(w) ? 'spa' : SMALL2.test(w) ? 'small2' : SMALL.test(w) ? 'small' : OUT.test(w) ? 'out' : UP.test(w) ? 'up' : GROUND.test(w) ? 'ground' : floorOf(w) || 'ground';
 }
 
 /** A light's place is saved as 'zone' or 'zone/room'. */
@@ -85,16 +89,27 @@ export function guess(entities) {
   const lights = entities.filter((e) => domain(e) === 'light');
   for (const e of lights.filter((x) => !isGroup(x))) plan.lights[e.id] = place(zoneOf(e), e);
   // Rooms are shown; Hue zones cut across them, so they are left out when there are rooms.
-  const groups = lights.filter(isGroup);
+  // Small groups first, so that one with nothing new to add, such as a whole floor, is left out too.
+  const size = (e) => e.a.entity_id?.length || 0;
+  const groups = lights.filter(isGroup).sort((a, b) => size(a) - size(b));
+  const taken = new Set();
+  for (const e of lights.filter(isGroup)) plan.lights[e.id] = 'hide'; // keeps the order Home Assistant has them in
   const rooms = groups.some((e) => e.a.hue_type !== 'zone');
   for (const e of groups) {
-    plan.lights[e.id] = rooms && e.a.hue_type === 'zone' ? 'hide' : place(zoneOf(e), e);
-    if (plan.lights[e.id] !== 'hide') for (const id of e.a.entity_id || []) if (id in plan.lights) plan.lights[id] = plan.lights[e.id];
+    const lamps = e.a.entity_id || [];
+    const nothingNew = lamps.length > 0 && lamps.every((id) => taken.has(id));
+    plan.lights[e.id] = nothingNew || (rooms && e.a.hue_type === 'zone') ? 'hide' : place(zoneOf(e), e);
+    if (plan.lights[e.id] !== 'hide') {
+      for (const id of lamps) {
+        if (id in plan.lights && !taken.has(id)) plan.lights[id] = plan.lights[e.id];
+        taken.add(id);
+      }
+    }
   }
   for (const e of entities.filter(isHeater)) {
     // Which number is the right one is for the owner to say, and a sauna is never the hot tub.
     const z = zoneOf(e);
-    plan.heaters[e.id] = isNumber(e) || SAUNA.test(words(e)) ? 'hide' : z === 'ground' || z === 'up' ? 'main' : z;
+    plan.heaters[e.id] = isNumber(e) || z === 'out' || SAUNA.test(words(e)) ? 'hide' : z === 'ground' || z === 'up' ? 'main' : z;
   }
   for (const e of entities.filter(isAlert)) plan.alerts[e.id] = URGENT.includes(e.a.device_class) ? 'show' : 'hide';
   const pick = (role, test) => {
@@ -104,10 +119,12 @@ export function guess(entities) {
   const extra = /boost|extra|tillskott|elpatron|heater|element/;
   pick('boostSmall', (e, w) => zoneOf(e) === 'small' && extra.test(w));
   pick('boostSmall2', (e, w) => zoneOf(e) === 'small2' && extra.test(w));
-  pick('boostMain', (e, w) => !['small', 'small2', 'spa'].includes(zoneOf(e)) && extra.test(w));
+  pick('boostMain', (e, w) => !['small', 'small2', 'spa', 'out'].includes(zoneOf(e)) && extra.test(w));
   pick('tubHeat', (e, w) => (isThermostat(e) || (isSelect(e) && e.a.options?.some((o) => HEATS.test(o)))) && SPA.test(w) && !/sauna|bastu/.test(w));
   if (!plan.roles.tubHeat) pick('tubHeat', (e, w) => isSwitch(e) && SPA.test(w) && !/sauna|bastu|light|lamp|pump|jet|bubb/.test(w));
   pick('tubTemp', (e, w) => SPA.test(w) && !/sauna|bastu/.test(w));
+  pick('eco', (e, w) => /\beco\b|ekonomi|economi|economy|sparläge/.test(w));
+  pick('music', (e, w) => /sonos|speaker|högtalare/.test(w));
   pick('sauna', (e, w) => SAUNA.test(w) && !/light|lamp|fan|fläkt/.test(w));
   pick('outdoor', (e, w) => /outdoor|outside|utomhus|\bute\b/.test(w));
   if (!plan.roles.outdoor) pick('outdoor', (e) => domain(e) === 'weather');
@@ -124,7 +141,8 @@ export function guess(entities) {
 
 /**
  * Settings given in Home Assistant's own configuration. A section that is there replaces the guess
- * for that section, so what it leaves out is not shown; lamps follow their group.
+ * for that section, so what it leaves out is not shown. Lights are the exception: only groups can be
+ * left out. A lamp follows its group, and one that is in no group and not mentioned is still shown.
  */
 export function configured(entities, config = {}) {
   const plan = guess(entities);
@@ -133,8 +151,9 @@ export function configured(entities, config = {}) {
   if (config.lights) {
     for (const e of entities.filter(isGroup)) {
       const at = plan.lights[e.id];
-      if (at && at !== 'hide') for (const id of e.a.entity_id || []) plan.lights[id] ??= at;
+      if (at && at !== 'hide') for (const id of (e.a.entity_id || [])) plan.lights[id] ??= at;
     }
+    for (const e of entities) if (domain(e) === 'light' && !isGroup(e)) plan.lights[e.id] ??= place(zoneOf(e), e);
   }
   return plan;
 }
@@ -289,6 +308,17 @@ export function build(entities, plan, pending = new Map(), log = {}, now = Date.
     return { hour: i, price: forecast.get(t) ?? l?.p ?? null, use: l?.w ? l.w[0] / l.w[1] / 1000 : null };
   });
 
+  const player = role('music');
+  const music = gone(player) ? null : {
+    entity: player, id: player.id, name: called('music', player.name),
+    title: player.a.media_title || '', artist: player.a.media_artist || '', album: player.a.media_album_name || '',
+    // Only pictures Home Assistant serves itself; the page may not fetch from anywhere else.
+    art: /^\/(?!\/)/.test(player.a.entity_picture || '') ? player.a.entity_picture : '',
+    through: through(player, now),
+    real: player.state === 'playing', playing: ask('music', player.state === 'playing'),
+    realVolume: Math.round((player.a.volume_level ?? 0) * 100), volume: ask('volume', Math.round((player.a.volume_level ?? 0) * 100)),
+    turning: pending.has('volume'),
+  };
   const outdoor = role('outdoor');
   const sauna = role('sauna');
   const hot = sauna && !gone(sauna) && (num(sauna.state) == null ? sauna.state !== 'off' : num(sauna.state) * (/^kw$/i.test(unit(sauna)) ? 1000 : 1) > 100);
@@ -296,7 +326,7 @@ export function build(entities, plan, pending = new Map(), log = {}, now = Date.
     .map(([id, as]) => (as === 'show' ? by.get(id).name : as));
   if (hot) notes.push('Sauna is on');
   return {
-    now, zones, houses, tub, notes,
+    now, zones, houses, tub, notes, music, eco: toggle('eco'),
     anyLight: zones.some((z) => z.lights.some((l) => l.on)),
     outdoor: outdoor ? num(domain(outdoor) === 'weather' ? outdoor.a.temperature : outdoor.state) : null,
     energy: {
@@ -319,6 +349,14 @@ export function cheapest(prices, now) {
     if (!best || sum < best.sum) best = { sum, from: t };
   }
   return best && { from: best.from, to: best.from + 3 * HOUR };
+}
+
+/** How far into the song it is, 0 to 1, or null. Home Assistant tells the position only now and then. */
+function through(e, now) {
+  const { media_duration: length, media_position: at, media_position_updated_at: since } = e.a;
+  if (!(length > 0) || at == null) return null;
+  const more = e.state === 'playing' && since ? (now - new Date(since)) / 1000 : 0;
+  return clamp((at + Math.max(0, more)) / length, 0, 1);
 }
 
 /** What to send when a dial moves. Several thermostats in one house keep their differences. */

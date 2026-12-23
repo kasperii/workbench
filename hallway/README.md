@@ -42,25 +42,28 @@ panel_custom:
     url_path: hallway
     module_url: /local/hallway/panel.js
     config:
-      names: { small: Guest house, small2: Studio }   # main, small, small2, tub, ground, up, spa
+      names: { small: Guest house, small2: Studio }   # main, small, small2, tub, ground, up, spa, out, music
       lights:                                         # floor/room, see js/plan.js
         light.kitchen: up/kitchen
         light.hallway: ground/hall
       normal: 0                                       # the heat pump offset that counts as normal heat
+        light.facade: out
+        light.old_duplicate: hide
       heaters:                                        # main, small, small2 or spa
         number.heat_pump_offset: main
-        input_number.guest_house_target: small
         input_number.tub_target: spa
       roles:                                          # all roles: ROLES in js/model.js
         tempMain: sensor.living_room_temperature
-        boostSmall: input_boolean.guest_house_heater
+        eco: input_boolean.eco_mode
+        boostSmall: switch.guest_house_heater
+        music: media_player.living_room
         tubHeat: input_select.tub_mode
         sauna: sensor.sauna_power
       alerts:                                         # entity: the words to show while it is on
         binary_sensor.cellar_leak: Water in the cellar
 ```
 
-A section that is present replaces the guess for that section: what it leaves out is not shown. Lamps follow their group. Changes made in the panel's own Settings hold on that tablet until this part changes. Restart Home Assistant after editing it.
+A section that is present replaces the guess for that section: what it leaves out is not shown. Lights are the exception, so that none goes missing: a group that is left out is hidden, but a lamp follows its group, and a lamp in no shown group appears where its name or area suggests. Write `hide` to leave one out. Changes made in the panel's own Settings hold on that tablet until this part changes. Restart Home Assistant after editing it.
 
 ### The tablet
 
@@ -93,10 +96,12 @@ Copy the folder again and clear the app's frontend cache (in the app: Settings, 
 
 What it expects from Home Assistant:
 
-- **Lights:** any `light` entity. Tap to switch, drag sideways to dim, press and hold to choose warmth or colour. Names such as "Kitchen" or "Sovrum 2" place a light in its room; Settings can move it. Hue rooms and other light groups are what the designs show; the triangle by a floor's name lists the single lights in them. A light in no group is shown among the groups. Hue zones are hidden at first.
+- **Lights:** any `light` entity. Tap to switch, drag sideways to dim, press and hold to choose warmth or colour. Names such as "Kitchen" or "Sovrum 2" place a light in its room; Settings can move it. Hue rooms and other light groups are what the designs show; the triangle by a floor's name lists the single lights in them. A light in no group is shown among the groups. Hue zones are hidden at first, and so are groups whose lamps are all in smaller groups. Groups may hold other groups.
 - **Heating:** `climate` or `water_heater` entities. One dial moves all thermostats in a house by the same amount.
 - **Heat pump without a thermostat:** a `number` or `input_number` that can go below zero and has no degree unit is treated as a curve offset. The dial then moves it up to 5 steps either way from normal heat, which is 0 unless `normal:` says otherwise. All other numbers are treated as target temperatures. Numbers are never guessed; choose them in Settings or `config:`.
-- **Small houses:** each has its own lights, temperature, dial and extra heating. One with nothing working in it is left out.
+- **Eco mode:** a `switch` or `input_boolean` for the main house.
+- **Music:** one `media_player`: cover, song, band, play, skip and volume. The record turns while it plays. Only covers that Home Assistant serves itself are shown.
+- **Small houses:** each has its own lights, temperature, dial and heating. With only a thermometer and a heater switch, it shrinks to a temperature and one button. One with nothing working in it is left out.
 - **Extra heating:** a `switch`, an `input_boolean`, a `select` such as Off/Auto/On, or a `climate` entity with a `boost` preset. If the real thing is a script or something else, wrap it in a template switch.
 - **Hot tub:** a `climate` or `water_heater` for a temperature dial, a plain `switch` for on and off only, or a `select` such as Off/Pump/Heating, which gets one button per option. Turning the dial never starts the heating. In Panton, bubbles rise in the tub's block from 30°. The cost per hour assumes 3 kW; change `TUB_KW` in `js/model.js`.
 - **Sauna:** a switch, thermostat or power sensor. The panel only says "Sauna is on"; it never switches it.

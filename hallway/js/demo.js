@@ -12,19 +12,17 @@ const group = (id, name, area, floor, pct, lamps, kelvin, colour) => {
   Object.assign(g.a, { is_hue_group: true, hue_type: 'room', entity_id: all.map((l) => l.id) });
   return [g, ...all];
 };
-const climate = (id, name, floor, now, target, min, max, on = true) => ({
-  id: `climate.${id}`, name, area: '', floor, state: on ? 'heat' : 'off',
-  a: { current_temperature: now, temperature: target, min_temp: min, max_temp: max, target_temp_step: 0.5, hvac_modes: ['off', 'heat'], hvac_action: on ? (now < target ? 'heating' : 'idle') : 'off' },
-});
 const sensor = (id, name, state, unit, device_class, extra = {}) => ({
   id: `sensor.${id}`, name, area: '', floor: '', state: String(state), a: { unit_of_measurement: unit, device_class, ...extra },
 });
 
+const SONGS = [['Blue in Green', 'Miles Davis', 'Kind of Blue'], ['Take Five', 'The Dave Brubeck Quartet', 'Time Out'], ['Dancing Queen', 'ABBA', 'Arrival']]
+  .map(([media_title, media_artist, media_album_name]) => ({ media_title, media_artist, media_album_name }));
 const PRICES = [0.62, 0.55, 0.48, 0.44, 0.47, 0.58, 0.96, 1.62, 1.88, 1.54, 1.21, 1.08, 0.99, 0.97, 1.12, 1.43, 1.97, 2.34, 2.12, 1.66, 1.24, 0.98, 0.81, 0.7];
 const USE = [1.1, 1, 1, 0.9, 1, 1.3, 2.4, 3.1, 2.2, 1.6, 1.4, 1.5, 1.9, 1.5, 1.4, 1.7, 2.8, 3.9, 4.2, 3.3, 2.6, 2.2, 1.7, 1.3];
 
 /** What the demo home puts in configuration.yaml: the numbers that steer heating are never guessed. */
-export const HEATERS = { 'number.heat_pump_offset': 'main', 'climate.cottage': 'small', 'climate.studio': 'small2', 'input_number.tub_target': 'spa' };
+export const HEATERS = { 'number.heat_pump_offset': 'main', 'input_number.tub_target': 'spa' };
 
 export class Demo {
   constructor() {
@@ -46,16 +44,18 @@ export class Demo {
       ...group('bath_up', 'Bathroom', 'Bathroom', 'Upper floor', 70, ['ceiling', 'mirror'], 6000),
       ...group('bed1', 'Bedroom 1', 'Bedroom 1', 'Upper floor', 0, ['left', 'right']),
       light('loft', 'Loft', 'Loft', 'Upper floor', 25),
-      ...group('cottage_room', 'Room', 'Small house', 'Small house', 0, ['ceiling', 'bedside', 'desk']),
-      light('cottage_porch', 'Porch', 'Small house', 'Small house', 25),
-      light('studio', 'Ceiling', 'Small house 2', 'Small house 2', 0),
+      ...group('facade', 'Facade', 'Garden', 'Outdoors', 40, ['left', 'right']),
+      light('parking', 'Parking', 'Garden', 'Outdoors', 0),
       light('tub', 'Hot tub', 'Hot tub', 'Spa', 60),
       light('sauna', 'Sauna', 'Sauna', 'Spa', 0),
       // The main house has a heat pump, which is only nudged up or down.
       sensor('indoor_temperature', 'Main house indoor temperature', 20.5, '°C', 'temperature'),
       { id: 'number.heat_pump_offset', name: 'Heat pump curve offset', area: '', floor: '', state: '1', a: { min: -10, max: 10, step: 1 } },
-      climate('cottage', 'Small house', 'Small house', 15.5, 16, 8, 28),
-      climate('studio', 'Small house 2', 'Small house 2', 17.5, 19, 8, 28),
+      // The small houses are for guests: a thermometer and a heater on a plug, nothing else.
+      sensor('cottage_temperature', 'Small house temperature', 6.5, '°C', 'temperature'),
+      sensor('studio_temperature', 'Small house 2 temperature', 17.5, '°C', 'temperature'),
+      { id: 'input_boolean.eco', name: 'Eco mode', area: '', floor: '', state: 'off', a: {} },
+      { id: 'media_player.speaker', name: 'Speaker', area: '', floor: '', state: 'playing', a: { ...SONGS[0], media_duration: 240, media_position: 60, media_position_updated_at: new Date().toISOString(), volume_level: 0.24 } },
       sensor('tub_temperature', 'Hot tub temperature', 34, '°C', 'temperature'),
       { id: 'input_number.tub_target', name: 'Hot tub target', area: '', floor: 'Spa', state: '38', a: { min: 30, max: 45, step: 0.5, unit_of_measurement: '°C' } },
       { id: 'input_select.tub_mode', name: 'Hot tub mode', area: '', floor: 'Spa', state: 'Heating', a: { options: ['Off', 'Pump', 'Heating'] } },
@@ -103,10 +103,11 @@ export class Demo {
         if (data.hs_color) Object.assign(e.a, { color_mode: 'xy', hs_color: data.hs_color });
       }
     }
+    if (service === 'media_play') e.state = 'playing';
+    if (service === 'media_pause') e.state = 'paused';
+    if (service === 'media_next_track' || service === 'media_previous_track') Object.assign(e.a, SONGS[(SONGS.findIndex((s) => s.media_title === e.a.media_title) + (service === 'media_next_track' ? 1 : SONGS.length - 1)) % SONGS.length], { media_position: 0, media_position_updated_at: new Date().toISOString() });
+    if (service === 'volume_set') e.a.volume_level = data.volume_level;
     if (service === 'set_value') e.state = String(data.value);
     if (service === 'select_option') e.state = data.option;
-    if (service === 'set_temperature') e.a.temperature = data.temperature;
-    if (service === 'set_hvac_mode') e.state = data.hvac_mode;
-    if (e.a.hvac_action) e.a.hvac_action = e.state === 'off' ? 'off' : e.a.current_temperature < e.a.temperature ? 'heating' : 'idle';
   }
 }

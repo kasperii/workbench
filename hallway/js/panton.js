@@ -1,4 +1,4 @@
-import { angle, chrome, cheapText, clock, grip, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, inkOn, lightName, lightState, minus, modes, money, noteLine, pickTabs, picked, plus, polar, reading, stepAttrs, ticks, tintCss, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, inkOn, keys, lightName, lightState, minus, modes, money, noteLine, pickTabs, picked, plus, polar, reading, record, song, stepAttrs, ticks, tintCss, watts, hh } from './ui.js';
 
 // Blocks of flat colour. Lights are concentric circles: the inner disc grows with brightness
 // and has the colour of the light.
@@ -23,17 +23,20 @@ const bubbles = (t) => {
 const sub = (x) => `<p class="sub${x.dial?.turning ? ' turning' : ''}">${x.status}</p>`;
 
 /** A small house: one across the column, or two narrow ones side by side. */
-const cottage = (x, z, colour) => `<section class="block ${colour} grow">${zoneTitle({ ...z, name: x.name })}
+const spare = (x, colour) => `<section class="block ${colour} spare"><h2>${esc(x.name)}</h2>
+      <div><p class="huge">${reading(x.now)}</p>
+      ${x.boost ? `<button type="button" class="heat" role="switch" aria-checked="${x.boost.on}" aria-label="Heating, ${esc(x.name)}" data-act="set:${x.boost.key}:${x.boost.on ? 'off' : 'on'}"${x.boost.gone ? ' disabled' : ''}>Heat<br>${x.boost.on ? 'on' : 'off'}</button>` : ''}</div></section>`;
+const cottage = (x, z, colour) => (!x.dial && !x.boost?.modes && !z.lights.length ? spare(x, colour) : `<section class="block ${colour} grow">${zoneTitle({ ...z, name: x.name })}
       <div class="pair"><div><p class="huge">${reading(x.now)}</p>
         ${sub(x)}${steps(x.dial, x.name)}</div>
-        ${x.boost ? `<div class="extra"><h3>Extra heating</h3>${onoff(x.boost, `Extra heating, ${x.name}`)}</div>` : ''}</div>
-      ${z.lights.length ? lights(z) : ''}</section>`;
+        ${x.boost ? `<div class="extra"><h3>Heating</h3>${onoff(x.boost, `Heating, ${x.name}`)}</div>` : ''}</div>
+      ${z.lights.length ? lights(z) : ''}</section>`);
 
 export function panton(h, sel) {
   const [main, ...rest] = h.houses;
   const small = rest.filter((x) => x.shown);
   const zone = (id) => h.zones.find((z) => z.id === id);
-  const ground = zone('ground'), up = zone('up'), spa = zone('spa');
+  const ground = zone('ground'), up = zone('up'), spa = zone('spa'), out = zone('out');
   const e = h.energy, p = picked(e, sel), [w, wu] = watts(e.watts);
   const top = Math.max(0.01, ...e.hours.map((x) => x.price ?? 0));
   return `<div class="panton">
@@ -45,6 +48,7 @@ export function panton(h, sel) {
       <p class="huge">${reading(main.now)}</p>
       <div class="set">${sub(main)}${steps(main.dial, 'Main house')}</div>
       ${main.dial ? dial(main.dial, 'Main house temperature') : ''}</section>
+    ${h.eco ? `<section class="block lime"><h2>Eco mode</h2>${onoff(h.eco, 'Eco mode')}</section>` : ''}
     ${main.boost ? `<section class="block brown"><h2>Extra heating</h2>${onoff(main.boost, 'Extra heating, main house')}</section>` : ''}
   </div>
   <div class="col">
@@ -62,6 +66,8 @@ export function panton(h, sel) {
         ${sub(h.tub)}${steps(h.tub.dial, h.tub.name)}</div>
         ${h.tub.heat ? `<div class="extra">${h.tub.heat.modes ? '' : '<h3>Heat up</h3>'}${onoff(h.tub.heat, 'Hot tub heating')}${tubCost(e, sel) ? `<p class="cost">${esc(tubCost(e, sel))} to heat</p>` : ''}</div>` : ''}</div>
       ${spa.lights.length ? lights(spa) : ''}</section>
+    ${out.lights.length ? `<section class="block sand">${zoneTitle(out)}${lights(out)}</section>` : ''}
+    ${h.music ? `<section class="block teal" aria-label="${esc(h.music.name)}">${record(h.music)}<div class="side">${song(h.music)}${keys(h.music)}</div></section>` : ''}
   </div></div>`;
 }
 
