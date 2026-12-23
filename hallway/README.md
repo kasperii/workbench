@@ -46,6 +46,7 @@ panel_custom:
       lights:                                         # floor/room, see js/plan.js
         light.kitchen: up/kitchen
         light.hallway: ground/hall
+      normal: 0                                       # the heat pump offset that counts as normal heat
       heaters:                                        # main, small, small2 or spa
         number.heat_pump_offset: main
         input_number.guest_house_target: small
@@ -94,7 +95,7 @@ What it expects from Home Assistant:
 
 - **Lights:** any `light` entity. Tap to switch, drag sideways to dim, press and hold to choose warmth or colour. Names such as "Kitchen" or "Sovrum 2" place a light in its room; Settings can move it. Hue rooms and other light groups are what the designs show; the triangle by a floor's name lists the single lights in them. A light in no group is shown among the groups. Hue zones are hidden at first.
 - **Heating:** `climate` or `water_heater` entities. One dial moves all thermostats in a house by the same amount.
-- **Heat pump without a thermostat:** a `number` or `input_number` that is not in degrees is treated as a curve offset. The dial then moves it in steps from −5 to +5, where 0 is normal heat. Numbers in °C are treated as target temperatures. Numbers are never guessed; choose them in Settings or `config:`.
+- **Heat pump without a thermostat:** a `number` or `input_number` that can go below zero and has no degree unit is treated as a curve offset. The dial then moves it up to 5 steps either way from normal heat, which is 0 unless `normal:` says otherwise. All other numbers are treated as target temperatures. Numbers are never guessed; choose them in Settings or `config:`.
 - **Small houses:** each has its own lights, temperature, dial and extra heating. One with nothing working in it is left out.
 - **Extra heating:** a `switch`, an `input_boolean`, a `select` such as Off/Auto/On, or a `climate` entity with a `boost` preset. If the real thing is a script or something else, wrap it in a template switch.
 - **Hot tub:** a `climate` or `water_heater` for a temperature dial, a plain `switch` for on and off only, or a `select` such as Off/Pump/Heating, which gets one button per option. Turning the dial never starts the heating. In Panton, bubbles rise in the tub's block from 30°. The cost per hour assumes 3 kW; change `TUB_KW` in `js/model.js`.
