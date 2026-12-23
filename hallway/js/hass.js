@@ -19,8 +19,8 @@ export class HassPanel {
 
   /** The `config:` part of this panel in configuration.yaml, if there is one. */
   get config() {
-    const { lights, heaters, roles, alerts, names, normal, radio } = this.el.panel?.config || {};
-    return lights || heaters || roles || alerts || names || radio || normal != null ? { lights, heaters, roles, alerts, names, normal, radio } : null;
+    const { lights, heaters, roles, alerts, names, normal, radio, spotify } = this.el.panel?.config || {};
+    return lights || heaters || roles || alerts || names || radio || spotify || normal != null ? { lights, heaters, roles, alerts, names, normal, radio, spotify } : null;
   }
 
   async entities(ids) {

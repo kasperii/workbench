@@ -80,8 +80,8 @@ export const record = (m, { cover = true, arm = true } = {}) => `<button type="b
   ${arm ? `<svg class="arm" viewBox="0 0 200 200"><g style="transform:rotate(${(m.title ? 3.3 + 27.6 * (m.through ?? 0) : -10).toFixed(1)}deg)"><path d="M192 22V112"/><path class="head" d="M192 108V127"/></g><circle cx="192" cy="22" r="8"/></svg>` : ''}</button>`;
 /** What is playing. Changing the volume shows it in place of the band for a moment. */
 export const song = (m, album = false) => (m.radio ? `<div class="song"><strong>${esc(m.stations[m.station].name)}</strong><span>${esc(m.turning ? `Volume ${m.volume}%` : m.live && m.playing ? [m.title, m.artist].filter((x) => x && x !== m.stations[m.station].name).join(', ') || 'On air' : 'Drag the scale or press play')}</span></div>` : `<div class="song"><strong>${esc(m.title || (m.playing ? 'Playing' : 'Nothing playing'))}</strong><span>${esc(m.turning ? `Volume ${m.volume}%` : m.artist || m.name)}</span>${album && m.album ? `<span>${esc(m.album)}</span>` : ''}</div>`);
-/** Swaps between the record and the radio, for homes that have stations. */
-export const swap = (m) => (m.stations.length ? `<button type="button" class="swap" data-act="music:view"><span>${m.radio ? 'Record' : 'Radio'}</span></button>` : '');
+/** The switch between Spotify, shown as a record, and radio, for homes that have stations. */
+export const swap = (m) => (m.stations.length ? `<div class="swap" role="group" aria-label="Play from">${[['spotify', 'Spotify'], ['radio', 'Radio']].map(([id, name]) => `<button type="button" data-act="music:${id}" aria-pressed="${m.radio === (id === 'radio')}"><span>${name}</span></button>`).join('')}</div>` : '');
 const GAP = 5.5; // rem between stations
 /** A tuning scale that slides under a fixed needle. */
 export const scale = (m) => {

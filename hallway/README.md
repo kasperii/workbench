@@ -63,6 +63,7 @@ panel_custom:
         Station one: media-source://radio_browser/<station uuid>
         Station two: FV:2/31                          # a Sonos favourite, id from sensor.sonos_favorites
         Station three: https://example.com/stream.mp3
+      spotify: FV:2/12                                # what to start when changing from radio to Spotify
       alerts:                                         # entity: the words to show while it is on
         binary_sensor.cellar_leak: Water in the cellar
 ```
@@ -105,7 +106,7 @@ What it expects from Home Assistant:
 - **Heating:** `climate` or `water_heater` entities. One dial moves all thermostats in a house by the same amount.
 - **Heat pump without a thermostat:** a `number` or `input_number` that can go below zero and has no degree unit is treated as a curve offset. The dial then moves it up to 5 steps either way from normal heat, which is 0 unless `normal:` says otherwise. All other numbers are treated as target temperatures. Numbers are never guessed; choose them in Settings or `config:`.
 - **Eco mode:** a `switch` or `input_boolean` for the main house.
-- **Music:** one `media_player`: cover, song, band, play, skip and volume. The record turns while it plays. Only covers that Home Assistant serves itself are shown. With stations under `radio:` there is also a tuning scale: drag it, or skip, to change station. Keep the names short.
+- **Music:** one `media_player`: cover, song, band, play, skip and volume. The record turns while it plays. Only covers that Home Assistant serves itself are shown. With stations under `radio:` there is also a tuning scale: drag it, or skip, to change station. Keep the names short. The Spotify/Radio switch changes what is playing, or only the view when it is silent. `spotify:` is a Sonos favourite or a Spotify link, since a speaker that has played radio has nothing to resume; without it the panel asks you to start Spotify from a phone.
 - **Small houses:** each has its own lights, temperature, dial and heating. With only a thermometer and a heater switch, it shrinks to a temperature and one button. One with nothing working in it is left out.
 - **Extra heating:** a `switch`, an `input_boolean`, a `select` such as Off/Auto/On, or a `climate` entity with a `boost` preset. If the real thing is a script or something else, wrap it in a template switch.
 - **Hot tub:** a `climate` or `water_heater` for a temperature dial, a plain `switch` for on and off only, or a `select` such as Off/Pump/Heating, which gets one button per option. Turning the dial never starts the heating. In Panton, bubbles rise in the tub's block from 30°. The cost per hour assumes 3 kW; change `TUB_KW` in `js/model.js`.

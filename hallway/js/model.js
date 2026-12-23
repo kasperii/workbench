@@ -147,6 +147,7 @@ export function guess(entities) {
 export function configured(entities, config = {}) {
   const plan = guess(entities);
   for (const k of ['lights', 'heaters', 'roles', 'alerts', 'names', 'radio']) if (config[k]) plan[k] = { ...config[k] };
+  plan.spotify = config.spotify || ''; // what to start when changing from radio to Spotify
   plan.normal = config.normal ?? 0; // the offset that counts as normal heat
   if (config.lights) {
     for (const e of entities.filter(isGroup)) {
@@ -327,6 +328,8 @@ export function build(entities, plan, pending = new Map(), log = {}, now = Date.
     music.stations = Object.entries(plan.radio || {}).map(([name, media]) => ({ name, media: String(media) }));
     const known = music.stations.findIndex((s) => says.includes(s.name.toLowerCase()));
     const last = music.stations.findIndex((s) => s.name === tuner.last);
+    music.spotify = plan.spotify || '';
+    music.loaded = player.a.media_duration > 0; // there is a song to go on with
     music.live = live && music.stations.length > 0;
     music.station = ask('station', Math.max(0, known >= 0 && live ? known : last));
     music.radio = music.stations.length > 0 && (tuner.view ? tuner.view === 'radio' : live);
@@ -383,11 +386,12 @@ export function shift(dial, value) {
   });
 }
 
-/** Plays a station: a Sonos favourite (FV:2/31), a Radio Browser station or the address of a stream. */
-export const tune = (m, i) => {
-  const { media } = m.stations[i];
-  return { action: 'media_player.play_media', id: m.id, data: { media_content_type: media.startsWith('FV:') ? 'favorite_item_id' : 'music', media_content_id: media } };
-};
+/** Plays a Sonos favourite (FV:2/31), a Radio Browser station, a Spotify link or the address of a stream. */
+export const playMedia = (m, media) => ({
+  action: 'media_player.play_media', id: m.id,
+  data: { media_content_type: media.startsWith('FV:') ? 'favorite_item_id' : 'music', media_content_id: media },
+});
+export const tune = (m, i) => playMedia(m, m.stations[i].media);
 
 export function switchCommand(t, on) {
   const e = t.entity;
