@@ -1,4 +1,4 @@
-import { angle, chrome, cheapText, clock, grip, keys, tintCss, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, lightName, lightState, modes, money, noteLine, pickTabs, picked, polar, reading, record, song, volume, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, keys, tintCss, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, lightName, lightState, modes, money, noteLine, pickTabs, picked, polar, reading, record, scale, slider, song, swap, stepAttrs, ticks, watts, hh } from './ui.js';
 
 // A faceplate: black knobs, hairlines, small lowercase labels. Light knobs glow in the colour of the light. Orange only ever means "heating".
 const low = (s) => esc(s.toLowerCase());
@@ -25,6 +25,9 @@ const light = (l) => {
   return `<button class="light${l.on ? ' on' : ''}" ${lightAttrs(l)}><svg viewBox="0 0 100 100" aria-hidden="true"${l.on ? ` style="--tint:${tintCss(l.tint)}"` : ''}><circle cx="50" cy="50" r="46"/><line x1="50" y1="12" x2="50" y2="26" transform="rotate(${a.toFixed(1)} 50 50)"/></svg>${lightName(l, low)}<span class="state">${lightState(l)}</span></button>`;
 };
 
+/** Rings of holes, as on a pocket radio. */
+const SPEAKER = `<svg class="speaker" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="4.2"/>${[1, 2, 3, 4, 5, 6].map((k) => Array.from({ length: k * 6 }, (_, i) => { const [x, y] = polar((360 * i) / (k * 6), k * 15.8); return `<circle cx="${x}" cy="${y}" r="4.2"/>`; }).join('')).join('')}</svg>`;
+
 const ROWS = 9;
 export function rams(h, sel) {
   const [main, ...rest] = h.houses;
@@ -44,7 +47,8 @@ export function rams(h, sel) {
     ${unitOf(main.name, main, `<div class="stack">${button(main.boost, 'extra heating')}${h.eco ? button(h.eco, 'eco mode').replace('class="push', 'class="push eco') : ''}</div>`)}
     ${small.filter((x) => x.dial).map(house).join('')}${plain.length > 1 ? `<div class="shared">${plain.map(house).join('')}</div>` : plain.map(house).join('')}
     ${unitOf(h.tub.name, h.tub, button(h.tub.heat, 'heat up'), tubCost(e, sel))}
-    ${h.music ? `<section class="unit music"><h2>now playing</h2>${song(h.music, true)}${record(h.music)}${keys(h.music, false)}<div class="pads">${volume(h.music, -4, '<span>quieter</span><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M4 6H56L30 36Z"/></svg>', 'Quieter')}${volume(h.music, 4, '<span>louder</span><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M4 34H56L30 4Z"/></svg>', 'Louder')}</div></section>` : ''}
+    ${h.music ? `<section class="unit music"><h2${h.music.playing ? ' class="playing"' : ''}>${h.music.playing ? 'now playing' : h.music.radio ? 'radio' : 'music'}</h2>${swap(h.music)}${song(h.music, true)}
+      ${h.music.radio ? `${SPEAKER}${scale(h.music)}` : record(h.music, { arm: false })}${keys(h.music, false)}${slider(h.music)}</section>` : ''}
     <section class="unit power"><h2>electricity</h2>
       <div class="figures"><p><strong>${w}</strong><span>${wu} now</span></p><p><strong>${money(sel == null ? e.price ?? p.price : p.price)}</strong><span>${esc(e.unit)}${sel == null ? '' : ` at ${hh(sel)}`}</span></p></div>
       <div class="grille" role="group" aria-label="Electricity price through the day">${e.hours.map((x) => {

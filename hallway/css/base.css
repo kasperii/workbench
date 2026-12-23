@@ -110,3 +110,13 @@ svg { display: block; overflow: visible; }
 .song { display: grid; gap: .125rem; min-width: 0; }
 .song strong { font-weight: inherit; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .song span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+[data-mode=slide], [data-mode=tune] { touch-action: pan-y; cursor: grab; }
+.swap { position: absolute; right: 0; top: 0; height: 2.75rem; padding: 0 1rem; }
+.scale { position: relative; height: 5rem; overflow: hidden; }
+.scale .band { position: absolute; left: 50%; top: 0; display: flex; transition: transform .2s ease-out; }
+.scale svg { position: absolute; left: 0; top: .75rem; width: 100%; height: 2.25rem; }
+#app .scale path { fill: none; stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.scale span { width: 5.5rem; padding-top: 3.375rem; text-align: center; font-size: .875rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .65; }
+.scale .here { opacity: 1; }
+.scale > i { position: absolute; left: 50%; top: 0; width: .1875rem; margin-left: -.09375rem; height: 3.25rem; background: var(--needle, currentColor); }

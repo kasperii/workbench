@@ -1,5 +1,5 @@
 import { FLOORS } from './plan.js';
-import { angle, chrome, cheapText, clock, grip, keys, tubCost, zoneArea, zoneTitle, warmth, wheel, day, deg, dialAttrs, esc, lightAttrs, lightName, lightState, minus, modes, money, noteLine, pickTabs, picked, plus, polar, reading, record, song, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, keys, tubCost, zoneArea, zoneTitle, warmth, wheel, day, deg, dialAttrs, esc, lightAttrs, lightName, lightState, minus, modes, money, noteLine, pickTabs, picked, plus, polar, reading, record, scale, song, stepAttrs, swap, ticks, watts, hh } from './ui.js';
 
 // Floor plans with every lamp in its room. A brighter lamp has more rays.
 const RAYS = 12;
@@ -93,7 +93,7 @@ export function blueprint(h, sel) {
     ${card(main.name, main, flip(main.boost, 'Extra heating'), '', h.eco ? `<button type="button" class="eco" role="switch" aria-checked="${h.eco.on}" aria-label="Eco mode" data-act="set:eco:${h.eco.on ? 'off' : 'on'}"${h.eco.gone ? ' disabled' : ''}><span>Eco</span></button>` : '')}
     ${small.filter((x) => x.dial).map(house).join('')}${plain.length > 1 ? `<div class="shared">${plain.map(house).join('')}</div>` : plain.map(house).join('')}
     ${card(h.tub.name, h.tub, flip(h.tub.heat, 'Heat up'), tubCost(e, sel))}
-    ${h.music ? `<section class="card music" aria-label="${esc(h.music.name)}">${record(h.music, false)}${song(h.music)}${keys(h.music)}</section>` : ''}
+    ${h.music ? `<section class="card music" aria-label="${esc(h.music.name)}">${swap(h.music)}${h.music.radio ? `<div class="wave">${scale(h.music)}</div>` : record(h.music, { cover: false })}${song(h.music)}${keys(h.music)}</section>` : ''}
     <section class="card power"><h2>Electricity</h2>
       <div class="figures"><p><strong>${w}</strong> ${wu}</p><p><strong>${money(sel == null ? e.price ?? p.price : p.price)}</strong> ${esc(e.unit)}${sel == null ? '' : ` at ${hh(sel)}`}</p></div>
       ${chart(e, sel)}
