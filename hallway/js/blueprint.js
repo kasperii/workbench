@@ -1,5 +1,5 @@
 import { FLOORS } from './plan.js';
-import { angle, chrome, cheapText, clock, grip, tubCost, zoneArea, zoneTitle, warmth, wheel, day, deg, dialAttrs, esc, lightAttrs, lightName, lightState, minus, modes, money, noteLine, pickTabs, picked, plus, polar, reading, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, keys, tubCost, zoneArea, zoneTitle, warmth, wheel, day, deg, dialAttrs, esc, lightAttrs, lightName, lightState, minus, modes, money, noteLine, pickTabs, picked, plus, polar, reading, record, song, stepAttrs, ticks, watts, hh } from './ui.js';
 
 // Floor plans with every lamp in its room. A brighter lamp has more rays.
 const RAYS = 12;
@@ -11,6 +11,8 @@ function lamp(l) {
   }).join('');
   return `<svg class="lamp" viewBox="0 0 100 100" aria-hidden="true"><circle class="bulb" cx="50" cy="50" r="13"/>${l.on ? '' : '<path d="M41 41L59 59M59 41L41 59"/>'}${rays}</svg>`;
 }
+/** Outdoor lights stand on posts beside the tub. */
+const post = (l) => `${lamp(l)}<svg class="post" viewBox="0 0 20 24" aria-hidden="true"><path d="M10 0V24"/></svg>`;
 /** The hot tub's light: bulbs on a sagging string. */
 function string(l) {
   const bulbs = Array.from({ length: 9 }, (_, i) => {
@@ -39,7 +41,7 @@ const ring = (d, label, inner) => {
   return `<div class="dial" ${dialAttrs(d, label)}><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="76"/><g class="ticks">${ticks(37, 84, 92)}</g><circle class="dot" cx="${x}" cy="${y}" r="6.5"/></svg>${grip(x / 2, y / 2)}<div class="read">${inner}</div></div>`;
 };
 const flip = (t, label) => (t?.modes ? modes(t, label) : t ? `<button type="button" class="switch" role="switch" aria-checked="${t.on}" data-act="set:${t.key}:${t.on ? 'off' : 'on'}"${t.gone ? ' disabled' : ''}><span>${label}</span><i><b>${t.on ? 'on' : 'off'}</b></i></button>` : '');
-const card = (title, { dial: d, now, status }, toggle, extra = '') => `<section class="card"><h2>${esc(title)}</h2>${extra ? `<p class="cost">${esc(extra)}</p>` : ''}
+const card = (title, { dial: d, now, status }, toggle, extra = '', corner = '') => `<section class="card"><h2>${esc(title)}</h2>${corner}${extra ? `<p class="cost">${esc(extra)}</p>` : ''}
   ${d ? ring(d, `${title} temperature`, `<strong>${reading(now)}</strong><span class="status${d.turning ? ' turning' : ''}">${status}</span>`) : `<div class="read only"><strong>${reading(now)}</strong><span>${status}</span></div>`}
   ${d ? `<div class="steps"><button ${stepAttrs(d, -d.step, `${title} cooler`)}>${minus}</button><button ${stepAttrs(d, d.step, `${title} warmer`)}>${plus}</button></div>` : ''}${toggle}</section>`;
 
@@ -70,22 +72,28 @@ export function blueprint(h, sel) {
   const [main, ...rest] = h.houses;
   const small = rest.filter((x) => x.shown);
   const zone = (id) => h.zones.find((z) => z.id === id);
+  const out = zone('out');
   const spa = zone('spa'), names = Object.fromEntries(rest.map((x) => [x.id, x.name]));
+  // Spare houses with nothing to turn share a card.
+  const plain = small.filter((x) => !x.dial), house = (x) => card(x.name, x, flip(x.boost, 'Heating'));
+  const cols = 3 + small.length - Math.max(0, plain.length - 1) + (h.music ? 1 : 0);
   const shown = (id) => small.some((x) => x.id === id);
   const e = h.energy, p = picked(e, sel), [w, wu] = watts(e.watts);
-  return `<div class="blueprint${small.length > 1 ? ' five' : ''}">
+  return `<div class="blueprint${cols > 4 ? ' five' : ''}${cols > 5 ? ' six' : ''}">
   <header><h1>${clock(h.now)}</h1>${h.outdoor == null ? '' : `<p>${deg(h.outdoor)}<span> outside</span></p>`}${noteLine(h)}<p class="date">${day(h.now)}</p>
     <button type="button" class="alloff" data-act="alloff"${h.anyLight ? '' : ' disabled'}>All lights off</button>${chrome('Blueprint')}</header>
   <div class="figs">
-    <div class="fig tub" role="group" aria-label="Hot tub">${spa.lights.filter((l) => l.room !== 'sauna').map(room).join('')}
+    <div class="fig tub${out.lights.length ? ' yard' : ''}"><div class="spot" role="group" aria-label="Hot tub">${spa.lights.filter((l) => l.room !== 'sauna').map(room).join('')}
       <svg class="basin${h.tub.heat?.on ? ' hot' : ''}" viewBox="0 0 200 70" aria-hidden="true"><g class="steam"><path d="M72 8c-6-6 6-8 0-16M100 8c-6-6 6-8 0-16M128 8c-6-6 6-8 0-16"/></g><path d="M22 14H178L168 69H32Z"/><path d="M25 27q9-5 18 0t18 0 18 0 18 0 18 0 18 0 18 0 18 0 6-1"/><path d="M62 34L65 69M100 34V69M138 34L135 69"/></svg></div>
+      ${out.lights.length ? `<div class="posts" role="group" aria-label="${esc(out.name)}">${zoneTitle(out)}${zoneArea(out, `<div class="row">${out.lights.map((l) => light(l, post)).join('')}</div>`, single)}</div>` : ''}</div>
     ${floorPlan(zone('ground'))}${floorPlan(zone('up'))}${shown('small2') ? floorPlan(zone('small2'), names.small2) : ''}
     <div class="side">${shown('small') ? floorPlan(zone('small'), names.small) : ''}${floorPlan(spa, 'Sauna')}</div>
   </div>
   <div class="cards">
-    ${card(main.name, main, flip(main.boost, 'Extra heating'))}
-    ${small.map((x) => card(x.name, x, flip(x.boost, 'Extra heating'))).join('')}
+    ${card(main.name, main, flip(main.boost, 'Extra heating'), '', h.eco ? `<button type="button" class="eco" role="switch" aria-checked="${h.eco.on}" aria-label="Eco mode" data-act="set:eco:${h.eco.on ? 'off' : 'on'}"${h.eco.gone ? ' disabled' : ''}><span>Eco</span></button>` : '')}
+    ${small.filter((x) => x.dial).map(house).join('')}${plain.length > 1 ? `<div class="shared">${plain.map(house).join('')}</div>` : plain.map(house).join('')}
     ${card(h.tub.name, h.tub, flip(h.tub.heat, 'Heat up'), tubCost(e, sel))}
+    ${h.music ? `<section class="card music" aria-label="${esc(h.music.name)}">${record(h.music, false)}${song(h.music)}${keys(h.music)}</section>` : ''}
     <section class="card power"><h2>Electricity</h2>
       <div class="figures"><p><strong>${w}</strong> ${wu}</p><p><strong>${money(sel == null ? e.price ?? p.price : p.price)}</strong> ${esc(e.unit)}${sel == null ? '' : ` at ${hh(sel)}`}</p></div>
       ${chart(e, sel)}

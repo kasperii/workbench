@@ -64,7 +64,7 @@
   .panton .col:last-child { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 900px) and (orientation: landscape) {
-  .panton { grid-template-columns: 21rem 1fr 1fr; grid-template-rows: auto 1fr; height: 100dvh; min-height: 0; }
+  .panton { grid-template-columns: 21rem 1fr 1fr; grid-template-rows: auto 1fr; }
   .panton .col { grid-template-rows: 1fr auto; min-height: 0; }
   .panton .col:nth-of-type(2) { grid-template-rows: 1fr auto auto; }
   .panton .col:last-child { grid-column: auto; grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
@@ -131,3 +131,37 @@
 @media (max-width: 385px) { .panton .two { grid-template-columns: minmax(0, 1fr); } .panton .onoff.modes button { width: 3.75rem; font-size: .875rem; } }
 .panton .lights > p { grid-column: 1 / -1; }
 .panton .two .onoff.modes button { flex: 1; width: auto; min-width: 0; font-size: .875rem; }
+
+.panton .lime { --c: #a9dc5f; } .panton .sand { --c: #f3e3c8; } .panton .teal { --c: #22b295; }
+.panton .lime { flex-direction: row; align-items: center; justify-content: space-between; padding-block: .625rem; }
+.panton .lime .onoff button { width: 3.75rem; font-size: 1rem; }
+.panton .brown { padding-block: .75rem; }
+.panton .brown .onoff:not(.modes) button { width: 5.75rem; }
+@media (min-width: 900px) and (orientation: landscape) {
+  .panton .col:first-of-type { grid-template-rows: 1fr; grid-auto-rows: auto; }
+  .panton .col:last-child { display: flex; flex-direction: column; }
+  .panton .col:last-child .blue { flex: 1 0 auto; }
+  .panton .dial { width: min(100%, 17rem); }
+}
+
+.panton .spare { padding-block: .75rem .875rem; }
+.panton .spare > div { display: flex; align-items: flex-end; justify-content: space-between; }
+.panton .two .spare .huge { font-size: 2.75rem; margin: 0; }
+.panton .heat { width: 4rem; aspect-ratio: 1; border-radius: 50%; background: var(--shade); line-height: 1.1; margin: -.25rem -.375rem 0 0; transition: background .2s, color .2s; }
+.panton .heat[aria-checked=true] { background: #000; color: var(--c); }
+.panton .heat:disabled { opacity: .45; }
+.panton .sand { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .625rem; }
+.panton .sand .area { flex: 1; margin: 0; padding: 0; }
+.panton .sand .ring { width: 2.75rem; margin-bottom: .1875rem; }
+.panton .sand .lights { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem .75rem; }
+.panton .sand .light { min-width: 4rem; }
+[data-fits] .panton .sand .list { inset: 0; }
+/* The record is larger than its block. */
+.panton .teal { flex-direction: row; align-items: center; padding: 0 1.25rem 0 0; gap: 1.5rem; height: 11.25rem; overflow: hidden; }
+.panton .lp { width: 13rem; margin: -1rem 0 -1rem -2.5rem; --label: var(--c); --hole: var(--c); --arm: #fff; }
+.panton .side { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; padding: 1.125rem 0 .875rem; }
+.panton .song strong { font-size: 1.375rem; line-height: 1.1; letter-spacing: -.03em; }
+.panton .keys { justify-content: space-between; margin: 0 -.625rem; align-items: center; }
+.panton .keys button { min-width: 0; flex: 1; }
+.panton .keys .play { flex: none; width: 3.25rem; height: 3.25rem; border-radius: 50%; background: #000; color: var(--c); }
+@media (max-width: 699px) { .panton .lp { margin-left: -4.5rem; } }

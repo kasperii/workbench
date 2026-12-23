@@ -25,6 +25,10 @@
     st('input_select.spa_mode', 'Off', { friendly_name: 'Spa mode', options: ['Off', 'Pump', 'Heating'] }),
     st('switch.sauna_plug', 'off', { friendly_name: 'Sauna heater' }),
     st('binary_sensor.cellar', 'off', { friendly_name: 'Cellar <i>water</i>', device_class: 'moisture' }),
+    st('light.all', 'on', { friendly_name: 'All upstairs', entity_id: ['light.hue_kitchen'], brightness: 128, supported_color_modes: ['color_temp'], color_temp_kelvin: 2700 }),
+    st('light.fasad', 'off', { friendly_name: 'Fasad', supported_color_modes: ['onoff'] }),
+    st('input_boolean.ekonomilage', 'off', { friendly_name: 'Ekonomiläge' }),
+    st('media_player.sonos', 'paused', { friendly_name: 'Sonos', media_title: 'A <i>song</i>', media_artist: 'A band', media_duration: 200, media_position: 100, entity_picture: "/api/media_player_proxy/x?token=a'b)&cache=1", volume_level: 0.2 }),
     st('person.someone', 'home', { friendly_name: 'Someone' }),
   ].map((s) => [s.entity_id, s]));
   const push = (connected = true) => { el.hass = {
@@ -40,6 +44,8 @@
       if (service === 'turn_off') { s.state = 'off'; delete s.attributes.brightness; }
       if (service === 'turn_on') { s.state = 'on'; if (data.brightness_pct || !s.attributes.brightness) s.attributes.brightness = Math.round((data.brightness_pct ?? 100) * 2.55); }
       if (service === 'set_temperature') s.attributes.temperature = data.temperature;
+      if (service === 'media_play') s.state = 'playing';
+      if (service === 'volume_set') s.attributes.volume_level = data.volume_level;
       if (service === 'set_value') s.state = String(data.value);
       if (service === 'select_option') s.state = data.option;
       if (service === 'set_hvac_mode') s.state = data.hvac_mode;
@@ -53,9 +59,9 @@
   if (location.hash === '#config') el.panel = { config: {
     normal: 3,
     names: { small2: 'Cabin <b>' },
-    lights: { 'light.hue_kitchen': 'up/kitchen' },
+    lights: { 'light.all': 'up/kitchen', 'light.spa': 'hide' },
     heaters: { 'number.pump_curve_offset': 'main', 'input_number.cabin_target': 'small2' },
-    roles: { tubHeat: 'input_select.spa_mode', sauna: 'switch.sauna_plug' },
+    roles: { tubHeat: 'input_select.spa_mode', sauna: 'switch.sauna_plug', eco: 'input_boolean.ekonomilage', music: 'media_player.sonos' },
     alerts: { 'binary_sensor.cellar': 'Water in the cellar' },
   } };
   document.body.append(el);

@@ -85,7 +85,8 @@ function settle() {
   const known = new Map();
   real.zones.forEach((z) => [...z.lights, ...z.singles].forEach((l) => { known.set(l.key, l.real); if (l.real) lastPct.set(l.key, l.real); }));
   [...real.houses.map((h) => h.dial), real.tub.dial].forEach((d) => d && known.set(d.key, d.real));
-  [...real.houses.map((h) => h.boost), real.tub.heat].forEach((t) => t && known.set(t.key, t.real));
+  toggles(real).forEach((t) => known.set(t.key, t.real));
+  if (real.music) known.set('music', real.music.real).set('volume', real.music.realVolume);
   for (const l of real.zones.flatMap((z) => [...z.lights, ...z.singles])) {
     const k = `tint:${l.id}`;
     if (!timers.has(k) && sameTint(l.realTint, pending.get(k)?.value)) pending.delete(k);
@@ -140,6 +141,7 @@ const lightCommand = (id, pct, dims) => () => [pct > 0
   ? { action: 'light.turn_on', id, data: dims ? { brightness_pct: pct } : {} }
   : { action: 'light.turn_off', id, data: {} }];
 const allLights = () => home.zones.flatMap((z) => [...z.lights, ...z.singles]);
+const toggles = (h) => [h.eco, h.tub.heat, ...h.houses.map((x) => x.boost)].filter(Boolean);
 const dialFor = (key) => [...home.houses.map((h) => h.dial), home.tub.dial].find((d) => d?.key === key);
 
 function range(key, value, done) {
@@ -169,13 +171,22 @@ function act(name) {
   } else if (what === 'alloff') {
     for (const l of home.zones.flatMap((z) => z.lights)) if (l.on && !l.gone) { lastPct.set(l.key, l.pct); ask(l.key, 0, lightCommand(l.id, 0)); }
   } else if (what === 'set') {
-    const t = [...home.houses.map((h) => h.boost), home.tub.heat].find((x) => x?.key === a);
+    const t = toggles(home).find((x) => x.key === a);
     const on = b === 'on';
     if (t.on !== on) ask(a, on, () => [switchCommand(t, on)]);
   } else if (what === 'mode') {
-    const t = [...home.houses.map((h) => h.boost), home.tub.heat].find((x) => x?.key === a);
+    const t = toggles(home).find((x) => x.key === a);
     const m = t.modes[+b];
     if (!m.on) ask(a, m.value, () => [switchCommand(t, m.value)]);
+  } else if (what === 'music') {
+    const { id, playing } = home.music;
+    const send = (service) => () => [{ action: `media_player.${service}`, id, data: {} }];
+    if (a === 'toggle') ask('music', !playing, send(playing ? 'media_pause' : 'media_play'));
+    else ask('skip', a, send(a === 'next' ? 'media_next_track' : 'media_previous_track'));
+  } else if (what === 'volume') {
+    const { id, volume } = home.music;
+    const to = Math.min(100, Math.max(0, volume + Number(a)));
+    ask('volume', to, () => [{ action: 'media_player.volume_set', id, data: { volume_level: to / 100 } }], 200);
   } else if (what === 'step') {
     // step:house:main:0.5 or step:tub:-0.5
     const key = c === undefined ? a : `${a}:${b}`;

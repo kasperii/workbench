@@ -149,3 +149,46 @@
   .blueprint.five .switch[aria-checked=true] i::after { transform: translateX(2rem); }
   .blueprint.five .cost { right: .875rem; font-size: .8125rem; }
 }
+
+.blueprint .spot { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.blueprint .yard { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.blueprint .posts { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; }
+.blueprint .posts h2 { font-weight: 600; }
+.blueprint .posts .area { justify-content: flex-end; }
+.blueprint .posts .row { display: flex; justify-content: space-evenly; }
+.blueprint .posts .light { display: flex; min-width: 0; justify-content: flex-end; }
+.blueprint .posts .lamp { width: 2rem; height: 2rem; margin-bottom: -.75rem; }
+.blueprint .posts .post { width: 1.25rem; height: 1.25rem; order: 0; }
+.blueprint .posts .name, .blueprint .posts .state { order: 0; }
+.blueprint .list .post { display: none; }
+.blueprint .eco { position: absolute; right: .625rem; top: .375rem; height: 2.75rem; display: grid; place-items: center; font-size: .8125rem; }
+.blueprint .eco span { padding: .0625rem .5rem; border: 1px solid; border-radius: 1rem; }
+.blueprint .eco[aria-checked=true] span { background: var(--ink); color: var(--bg); }
+.blueprint .eco:disabled { opacity: .45; }
+@media (max-width: 699px) { .blueprint .yard { gap: .5rem; } .blueprint .yard .string { width: 9.5rem; } .blueprint .yard .spot { flex: none; } }
+
+/* The spare houses share a card's place; each is a card of half the height. */
+.blueprint .shared { display: grid; grid-auto-rows: 1fr; gap: .75rem; min-width: 0; }
+.blueprint .shared .card { padding: .625rem .875rem .5rem; justify-content: space-between; }
+.blueprint .shared .read.only { margin: 0; place-content: start; text-align: left; }
+.blueprint .shared .read.only > span:not(.none) { display: none; }
+.blueprint .shared .switch { margin: 0; padding: 0; }
+.blueprint .music { gap: .375rem; justify-content: space-between; text-align: center; }
+.blueprint .lp { width: 8.75rem; margin: 0 auto; }
+.blueprint .lp circle { fill: var(--bg); stroke: currentColor; stroke-opacity: 1; }
+.blueprint .lp .groove { stroke-opacity: .45; }
+.blueprint .lp .sheen { display: none; }
+#app .blueprint .lp .label { fill: var(--ink); } .blueprint .lp .mark { stroke: var(--bg); stroke-width: 2; }
+.blueprint .lp { --hole: var(--bg); --arm: var(--ink); }
+#app .blueprint .arm path { stroke-width: 1.5; } #app .blueprint .arm .head { stroke-width: 5; }
+.blueprint .song strong { font-weight: 600; line-height: 1.2; }
+.blueprint .song { font-size: .8125rem; gap: 0; }
+.blueprint .keys { justify-content: space-between; margin: 0 -.5rem -.5rem; }
+.blueprint .keys button { min-width: 0; flex: 1; }
+@media (min-width: 900px) and (orientation: landscape) {
+  .blueprint.six .cards { grid-template-columns: repeat(5, 1fr) 1.4fr; gap: .5rem; }
+  .blueprint.six .card { padding-inline: .625rem; }
+  .blueprint.six .dial { width: 9.25rem; }
+  .blueprint.six .card h2 { font-size: .9375rem; }
+  .blueprint.six :is(.switch, .modes, .status, .foot) { font-size: .75rem; }
+}

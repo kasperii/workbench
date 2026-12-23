@@ -1,4 +1,4 @@
-import { angle, chrome, cheapText, clock, grip, tintCss, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, lightName, lightState, modes, money, noteLine, pickTabs, picked, polar, reading, stepAttrs, ticks, watts, hh } from './ui.js';
+import { angle, chrome, cheapText, clock, grip, keys, tintCss, tubCost, warmth, wheel, zoneArea, zoneTitle, deg, dialAttrs, esc, lightAttrs, lightName, lightState, modes, money, noteLine, pickTabs, picked, polar, reading, record, song, volume, stepAttrs, ticks, watts, hh } from './ui.js';
 
 // A faceplate: black knobs, hairlines, small lowercase labels. Light knobs glow in the colour of the light. Orange only ever means "heating".
 const low = (s) => esc(s.toLowerCase());
@@ -29,17 +29,22 @@ const ROWS = 9;
 export function rams(h, sel) {
   const [main, ...rest] = h.houses;
   const small = rest.filter((x) => x.shown);
+  // Houses with nothing to turn share a column.
+  const plain = small.filter((x) => !x.dial), house = (x) => unitOf(x.name, x, button(x.boost, 'heating'));
+  const cols = 3 + small.length - Math.max(0, plain.length - 1) + (h.music ? 1 : 0);
+  const columns = ['1fr', ...small.filter((x) => x.dial).map(() => '1fr'), ...(plain.length ? ['.8fr'] : []), '1fr', ...(h.music ? ['1.2fr'] : []), '1fr'].map((c) => `minmax(0,${c})`).join(' ');
   const lit = h.zones.filter((z) => z.lights.length);
   const e = h.energy, p = picked(e, sel), [w, wu] = watts(e.watts);
   const top = Math.max(0.01, ...e.hours.map((x) => x.price ?? 0));
-  return `<div class="rams${small.length > 1 ? ' five' : ''}">
+  return `<div class="rams${cols > 4 ? ' five' : ''}">
   <header><h1>${clock(h.now)}</h1>${h.outdoor == null ? '' : `<p>${deg(h.outdoor)}<span> outside</span></p>`}${noteLine(h)}
     <button type="button" class="alloff" data-act="alloff"${h.anyLight ? '' : ' disabled'}><i></i><span>all lights off</span></button>${chrome('Rams')}</header>
   <div class="banks">${(lit.length ? lit : h.zones.slice(0, 1)).map((z) => `<section class="bank" style="--n:${Math.max(2, z.lights.length)}">${zoneTitle(z, low(z.name))}${zoneArea(z, `<div class="lights">${z.lights.map(light).join('') || '<p>no lights here yet</p>'}</div>`, light)}</section>`).join('')}</div>
-  <div class="units">
-    ${unitOf(main.name, main, button(main.boost, 'extra heating'))}
-    ${small.map((x) => unitOf(x.name, x, button(x.boost, 'extra heating'))).join('')}
+  <div class="units" style="--cols:${columns}">
+    ${unitOf(main.name, main, `<div class="stack">${button(main.boost, 'extra heating')}${h.eco ? button(h.eco, 'eco mode').replace('class="push', 'class="push eco') : ''}</div>`)}
+    ${small.filter((x) => x.dial).map(house).join('')}${plain.length > 1 ? `<div class="shared">${plain.map(house).join('')}</div>` : plain.map(house).join('')}
     ${unitOf(h.tub.name, h.tub, button(h.tub.heat, 'heat up'), tubCost(e, sel))}
+    ${h.music ? `<section class="unit music"><h2>now playing</h2>${song(h.music, true)}${record(h.music)}${keys(h.music, false)}<div class="pads">${volume(h.music, -4, '<span>quieter</span><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M4 6H56L30 36Z"/></svg>', 'Quieter')}${volume(h.music, 4, '<span>louder</span><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M4 34H56L30 4Z"/></svg>', 'Louder')}</div></section>` : ''}
     <section class="unit power"><h2>electricity</h2>
       <div class="figures"><p><strong>${w}</strong><span>${wu} now</span></p><p><strong>${money(sel == null ? e.price ?? p.price : p.price)}</strong><span>${esc(e.unit)}${sel == null ? '' : ` at ${hh(sel)}`}</span></p></div>
       <div class="grille" role="group" aria-label="Electricity price through the day">${e.hours.map((x) => {
