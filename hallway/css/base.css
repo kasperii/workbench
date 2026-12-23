@@ -112,7 +112,8 @@ svg { display: block; overflow: visible; }
 .song span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 [data-mode=slide], [data-mode=tune] { touch-action: pan-y; cursor: grab; }
-.swap { position: absolute; right: 0; top: 0; height: 2.75rem; padding: 0 1rem; }
+.swap { display: flex; }
+.swap button { height: 2.75rem; display: grid; place-items: center; }
 .scale { position: relative; height: 5rem; overflow: hidden; }
 .scale .band { position: absolute; left: 50%; top: 0; display: flex; transition: transform .2s ease-out; }
 .scale svg { position: absolute; left: 0; top: .75rem; width: 100%; height: 2.25rem; }
@@ -120,3 +121,9 @@ svg { display: block; overflow: visible; }
 .scale span { width: 5.5rem; padding-top: 3.375rem; text-align: center; font-size: .875rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .65; }
 .scale .here { opacity: 1; }
 .scale > i { position: absolute; left: 50%; top: 0; width: .1875rem; margin-left: -.09375rem; height: 3.25rem; background: var(--needle, currentColor); }
+/* Rows sit in the middle between their lines, with air under the floor's name. */
+#app .list { padding-top: .5rem; }
+#app .list .light { align-content: center; height: 3.125rem; }
+/* On the wall the list has only the groups' own space, so it is a little tighter there. */
+[data-fits] #app .list { padding-top: 0; }
+[data-fits] #app .list .light { height: 2.75rem; }

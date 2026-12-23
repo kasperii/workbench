@@ -1,6 +1,6 @@
 import { HassPanel, host } from './hass.js';
 import { Demo, HEATERS, RADIO } from './demo.js';
-import { HOUSES, PLACES, ROLES, build, configured, fits, isAlert, isHeater, placeOf, sameTint, tune, hourOf, isGroup, shift, switchCommand, wanted } from './model.js';
+import { HOUSES, PLACES, ROLES, build, configured, fits, isAlert, isHeater, placeOf, sameTint, tune, playMedia, hourOf, isGroup, shift, switchCommand, wanted } from './model.js';
 import { clock, esc, gestures, patch } from './ui.js';
 import { panton, pantonPick } from './panton.js';
 import { blueprint, blueprintPick } from './blueprint.js';
@@ -174,6 +174,16 @@ function station(i) {
   ask('station', to, () => [tune(m, to)], 500);
 }
 
+/** From radio to Spotify. A speaker that played radio has no song to go back to, so it needs one to start. */
+function spotify() {
+  const m = home.music;
+  if (m.spotify) ask('music', true, () => [playMedia(m, m.spotify)]);
+  else {
+    if (m.live && m.playing) ask('music', false, () => [{ action: 'media_player.media_stop', id: m.id, data: {} }]);
+    say('Start Spotify from your phone and choose this speaker.');
+  }
+}
+
 function act(name) {
   const [what, a, b, c] = name.split(':');
   if (what === 'light') {
@@ -194,7 +204,16 @@ function act(name) {
   } else if (what === 'music') {
     const { id, playing, radio, live, station: at } = home.music;
     const send = (service) => () => [{ action: `media_player.${service}`, id, data: {} }];
-    if (a === 'view') { tuner.view = radio ? 'record' : 'radio'; draw(); }
+    if (a === 'radio' || a === 'spotify') {
+      if (radio === (a === 'radio')) return;
+      tuner.view = a === 'radio' ? 'radio' : 'record';
+      // Music that is on goes on, from the other source. A silent speaker stays silent.
+      if (!playing) draw();
+      else if (a === 'radio') station(at);
+      else spotify();
+      draw();
+    }
+    else if (!radio && a === 'toggle' && !playing && !home.music.loaded && (home.music.spotify || tuner.last)) spotify();
     else if (radio && a !== 'toggle') station(at + (a === 'next' ? 1 : -1));
     else if (radio && !(playing && live)) station(at);
     else if (live && playing) ask('music', false, send('media_stop')); // a stream cannot be paused
@@ -315,7 +334,7 @@ sheet.addEventListener('submit', async (e) => {
   e.preventDefault();
   const data = new FormData(e.target);
   if (e.target.id === 'plan') {
-    const next = { lights: {}, heaters: {}, roles: {}, alerts: {}, names: plan.names || {}, normal: plan.normal || 0, radio: plan.radio || {}, from: plan.from || '' };
+    const next = { lights: {}, heaters: {}, roles: {}, alerts: {}, names: plan.names || {}, normal: plan.normal || 0, radio: plan.radio || {}, spotify: plan.spotify || '', from: plan.from || '' };
     for (const [name, value] of data) {
       const i = name.indexOf('|');
       next[name.slice(0, i)][name.slice(i + 1)] = value;
@@ -349,6 +368,6 @@ if (inside) {
 } else {
   transport = new Demo();
   entities = await transport.entities();
-  plan = configured(entities, { heaters: HEATERS, radio: RADIO });
+  plan = configured(entities, { heaters: HEATERS, radio: RADIO, spotify: 'spotify' });
   draw();
 }

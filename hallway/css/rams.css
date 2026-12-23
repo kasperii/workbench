@@ -115,7 +115,10 @@
 .rams .shared .push { min-width: 0; } .rams .shared strong { font-size: 2.375rem; }
 
 .rams .playing { color: var(--orange); }
-.rams .swap { top: 0; text-transform: lowercase; }
+.rams .swap { position: absolute; right: 1rem; top: 0; gap: .875rem; text-transform: lowercase; }
+.rams .swap span { display: flex; align-items: center; gap: .375rem; }
+.rams .swap span::before { content: ""; width: .875rem; height: .875rem; border-radius: 50%; background: #dededa; }
+.rams .swap [aria-pressed=true] span::before { background: #0c0c0c; }
 .rams .lp .sheen, .rams .lp .mark { display: none; }
 .rams .lp .groove { stroke-opacity: .09; }
 .rams .speaker { width: min(100%, 11rem); margin: auto; fill: #0c0c0c; }
@@ -128,3 +131,9 @@
 .rams .track::before { content: ""; position: absolute; inset: calc(50% - .1875rem) -1rem; border-radius: .1875rem; background: #dededa; }
 .rams .track i { position: absolute; top: 50%; width: 1.875rem; height: 1.875rem; translate: -50% -50%; border-radius: 50%; background: #0c0c0c; }
 .rams .music:has(.scale) .song strong { font-size: 2.75rem; line-height: 1; letter-spacing: -.04em; -webkit-line-clamp: 1; }
+@media (max-width: 699px) { .rams .units .shared + .unit { border-top: 1px solid var(--line); } }
+.rams .lp, .rams .speaker { margin-block: auto; }
+.rams .music .keys { margin-top: 1rem; }
+.rams .figures { margin-bottom: 1rem; }
+@media (min-width: 700px) and (max-width: 899px), (min-width: 700px) and (orientation: portrait) { .rams .units > .power:nth-child(odd) { grid-column: 1 / -1; } }
+.rams .swap button { text-transform: lowercase; }

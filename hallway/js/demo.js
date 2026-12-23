@@ -107,7 +107,9 @@ export class Demo {
     }
     if (service === 'play_media') {
       e.state = 'playing';
-      e.a = { volume_level: e.a.volume_level, media_channel: data.media_content_id };
+      e.a = data.media_content_id === 'spotify'
+        ? { volume_level: e.a.volume_level, ...SONGS[0], media_position: 0, media_position_updated_at: new Date().toISOString() }
+        : { volume_level: e.a.volume_level, media_channel: data.media_content_id };
     }
     if (service === 'media_stop') e.state = 'idle';
     if (service === 'media_play' || service === 'media_next_track' || service === 'media_previous_track') {
